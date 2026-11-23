@@ -1,3 +1,4 @@
+
 import ipaddress
 
 import pandas as pd
@@ -25,7 +26,7 @@ def sliding_window(data, labels, window_size, step_size):
     segments = np.array(segments)
     segment_labels = np.array(segment_labels)
 
-    # 验证所有样本是否都被覆盖
+    # Verify that all samples are covered
     covered_samples = len(segment_labels) * step_size + window_size - step_size
     if covered_samples == len(data):
         print("All samples are covered.")
@@ -33,67 +34,67 @@ def sliding_window(data, labels, window_size, step_size):
         print(f"Covered samples: {covered_samples}, Total samples: {len(data)}")
     return segments, segment_labels
 
-# 数据预处理函数
+# Data preprocessing function
 def preprocess_data(data, labels, window_size, step_size):
     segments, segment_labels = sliding_window(data, labels, window_size, step_size)
     return torch.tensor(segments, dtype=torch.float32), torch.tensor(segment_labels, dtype=torch.float32)
 
 def LoadDarkNetByDate():
-    # 读取原始数据文件
+    # Read the original dataset file
     df = pd.read_csv('DataSet/DarkNet/Darknet.CSV')
 
-    # 过滤非Tor和NonTor的数据
+    # Filter out data that is not Tor or Non-Tor
     df = df[df['Label'].isin(['Tor', 'Non-Tor'])]
 
-    # 将字符串标签替换为数值标签
+    # Convert string labels to numerical labels
     df['Label'] = df['Label'].apply(lambda x: 0 if x == 'Non-Tor' else 1)
 
-    # 处理缺失值（用列的平均值填补）
+    # Handle missing values (fill with column means)
     df = df.fillna(df.mean())
 
-    # 替换无穷大和极大值
+    # Replace infinite and extremely large values
     df = df.replace([np.inf, -np.inf], np.nan).dropna()
 
-    # 对TimeStamp列进行排序
+    # Sort by the Timestamp column
     df['Timestamp'] = pd.to_datetime(df['Timestamp'])
     df['Date'] = df['Timestamp'].dt.date
     # df = df.sort_values(by='Timestamp')
 
-    # 选择特定日期的数据作为pretrain_dataset
+    # Select data from a specific date for pretraining
     pretrain_date = pd.to_datetime('2015-07-13').date()
     pretrain_df = df[df['Date'] == pretrain_date]
 
-    # 选择某日的数据作为测试集
+    # Select data from a specific date for testing
     test_date = pd.to_datetime('2016-02-25').date()
     test_df = df[df['Date'] == test_date]
 
-    # 剩余的数据用作训练集
+    # Use the remaining data as the training set
     train_df = df.drop(pretrain_df.index).drop(test_df.index)
 
-    # 去掉不必要的字符串列
+    # Remove unnecessary string columns
     pretrain_df = pretrain_df.drop(columns=['Flow ID', 'Src IP', 'Dst IP', 'Timestamp', 'Date', 'Label.1'])
     train_df = train_df.drop(columns=['Flow ID', 'Src IP', 'Dst IP', 'Timestamp', 'Date', 'Label.1'])
     test_df = test_df.drop(columns=['Flow ID', 'Src IP', 'Dst IP', 'Timestamp', 'Date', 'Label.1'])
 
-    # 数据标准化
+    # Normalize the data
     scaler = MinMaxScaler()
 
-    # 处理预训练集数据
+    # Process the pretraining data
     pretrain_labels = pretrain_df['Label'].values
     pretrain_features = pretrain_df.drop(columns=['Label']).values
     pretrain_features_scaled = scaler.fit_transform(pretrain_features)
 
-    # 处理训练集数据
+    # Process the training data
     train_labels = train_df['Label'].values
     train_features = train_df.drop(columns=['Label']).values
     train_features_scaled = scaler.fit_transform(train_features)
 
-    # 处理测试集数据
+    # Process the testing data
     test_labels = test_df['Label'].values
     test_features = test_df.drop(columns=['Label']).values
     test_features_scaled = scaler.fit_transform(test_features)
 
-    # 使用滑动窗口生成片段
+    # Generate segments using a sliding window
     window_size = 30
     step_size = 1
 
@@ -101,12 +102,12 @@ def LoadDarkNetByDate():
     train_data, train_labels = preprocess_data(train_features_scaled, train_labels, window_size, step_size)
     test_data, test_labels = preprocess_data(test_features_scaled, test_labels, window_size, step_size)
 
-    # 创建 TensorDataset
+    # Create TensorDataset objects
     pretrain_dataset = TensorDataset(pretrain_data, pretrain_labels)
     train_dataset = TensorDataset(train_data, train_labels)
     test_dataset = TensorDataset(test_data, test_labels)
 
-    # 创建 DataLoader
+    # Create DataLoaders
     batch_size = 6400
     pretrain_loader = DataLoader(pretrain_dataset, batch_size=batch_size, shuffle=False)
     train_loader = DataLoader(train_dataset, batch_size=batch_size, shuffle=False)
@@ -116,7 +117,7 @@ def LoadDarkNetByDate():
     torch.save(train_loader, 'DataLoader/DarkNet_train_loader.pth')
     torch.save(test_loader, 'DataLoader/DarkNet_test_loader.pth')
 
-    # 保存 remaining_data.shape[2]
+    # Save remaining_data.shape[2]
     with open('DataLoader/DarkNet_shape', 'w') as f:
         f.write(str(test_data.shape[2]))
 
@@ -124,12 +125,12 @@ def LoadDarkNetByDate():
 
 
 def LoadLoader(file_path_prefix):
-    # 加载 DataLoader
+    # Load DataLoader
     pretrain_loader = torch.load(file_path_prefix + '_pretrain_loader.pth')
     train_loader = torch.load(file_path_prefix + '_train_loader.pth')
     test_loader = torch.load(file_path_prefix + '_test_loader.pth')
 
-    # 加载 remaining_data.shape[2]
+    # Load remaining_data.shape[2]
     with open(file_path_prefix + '_shape', 'r') as f:
         remaining_data_shape = int(f.read().strip())
 
