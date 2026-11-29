@@ -1,0 +1,8 @@
+# Packages needed to run Original Code/main.py (Python 3.9 or newer).
+# Tested with: Python 3.12, torch 2.15, numpy 2.5, pandas 3.1, scikit-learn 1.9, matplotlib 3.11.
+# The minimum versions below are estimates; only the tested versions above have been run.
+torch>=2.0
+numpy>=1.23
+pandas>=1.5
+scikit-learn>=1.2
+matplotlib>=3.5
