@@ -18,11 +18,11 @@ We test that risk, then try to defend against it:
 |---|---|---|
 | 1 | Get the original code running and reproduce a smaller experiment (DarkNet dataset) | ✅ Done |
 | 2 | Inject controlled poisoned samples into the traffic used for updates and measure the effect | ✅ Done |
-| 3 | Add a filter that checks samples before they're allowed to update the model | ⬜ To do |
+| 3 | Add a filter that checks samples before they're allowed to update the model | ✅ Done |
 | 4 | Compare clean vs. poisoned vs. poisoned + filter | ⬜ To do |
 | 5 | Report accuracy, false alarm rate (FAR), missed detection rate (MDR) and change after updates | ⬜ To do |
 
-AI use is logged in [AI_AUDIT.md](AI_AUDIT.md).
+AI use is logged in [AI_AUDIT.md](AI_AUDIT.md). To check Steps 2 and 3 yourself, see **How to test Step 2 and Step 3** below.
 
 ---
 
@@ -36,6 +36,7 @@ Original Code/
   utils.py          metric printing
   LossDatabase.py   ADDED: was missing from the authors' code, rebuilt from the paper
   poison.py         ADDED: our Step 2 poisoning code
+  filter.py         ADDED: our Step 3 filter (lowloss); the robust option lives in LossDatabase.py
 run.sh              ADDED: macOS / Linux launcher (always uses the project's .venv)
 run.bat             ADDED: Windows launcher (same job; not yet tested on Windows)
 requirements.txt    ADDED: Python packages needed
@@ -106,13 +107,31 @@ The first run pretrains the model (a few minutes on CPU) and saves it as `pretra
 ```
 
 ### Poisoning experiments (Step 2)
-`--reuse-pretrain` loads `pretrained.pth`, so every run starts from the **same** pretrained model
-and only the adaptation phase differs:
+While the detector learns from new traffic, we swap part of that traffic for fake samples (poison):
+- `--poison-rate 0.1`: 10% of each batch is replaced with poison.
+- `--alpha`: how well the poison is disguised. `1.0` = raw attack traffic, `0.5` = attack mixed 50/50 with normal traffic.
+
+`--reuse-pretrain` makes every run start from the **same** saved model (`pretrained.pth`), so the only
+difference between runs is the poison. Each run takes about a minute.
+
 ```bash
+# no attack (the reference)
 ./run.sh --seed 0 --reuse-pretrain --run-name clean
+
+# raw attack traffic as poison
 ./run.sh --seed 0 --reuse-pretrain --poison-rate 0.1 --alpha 1.0 --run-name poison10_alpha1.0
+
+# disguised attack traffic as poison
 ./run.sh --seed 0 --reuse-pretrain --poison-rate 0.1 --alpha 0.5 --run-name poison10_alpha0.5
 ```
+
+Expected last line (`=== SUMMARY ...`) of each run. Same seed = same numbers:
+
+| Run | Expected |
+|---|---|
+| `clean` | `acc=0.5812 ... poison accepted 0/0` |
+| `poison10_alpha1.0` | `acc=0.9935 ... poison accepted 1102/10240` (raw attack mostly caught) |
+| `poison10_alpha0.5` | `acc=0.6347 ... poison accepted 8946/10240` (disguised attack mostly trusted) |
 
 To save logs too (macOS / Linux): add `> "Original Code/logs/<run-name>.log" 2>&1` to the end of each command.
 Logs and `results/` end up in `Original Code/`.
@@ -124,6 +143,44 @@ Logs and `results/` end up in `Original Code/`.
 | `--seed` | `0` | Random seed. Same seed = same results. |
 | `--reuse-pretrain` | off | Skip pretraining and load `pretrained.pth`. |
 | `--run-name` | auto | Name used for `results/<run-name>.json`. |
+| `--filter` | `none` | Step 3 defense: `lowloss`, `robust`, `both` or `none`. See "Step 3" below. |
+| `--filter-q` | `10` | `lowloss` only: reject accepted samples below this percentile of stored normal losses. |
+
+### Filter experiments (Step 3)
+Two defenses, chosen with `--filter`:
+- `lowloss`: blocks samples that look *too* normal before the detector learns from them. **This is the one that works.**
+- `robust`: sets the "normal" cutoff from the median instead of the average, so it's harder to push around. Didn't help.
+- `both` turns on both; `none` (default) means no defense.
+
+Each run takes about a minute. Every attack run is paired with a no-attack run, which shows what the filter costs when there's nothing to block.
+
+```bash
+# lowloss filter: with attack, then without
+./run.sh --seed 0 --reuse-pretrain --poison-rate 0.1 --alpha 0.5 --filter lowloss --run-name poison10_alpha0.5_lowloss
+./run.sh --seed 0 --reuse-pretrain --filter lowloss --run-name clean_lowloss
+
+# robust: with attack, then without
+./run.sh --seed 0 --reuse-pretrain --poison-rate 0.1 --alpha 0.5 --filter robust --run-name poison10_alpha0.5_robust
+./run.sh --seed 0 --reuse-pretrain --filter robust --run-name clean_robust
+
+# both: with attack, then without
+./run.sh --seed 0 --reuse-pretrain --poison-rate 0.1 --alpha 0.5 --filter both --run-name poison10_alpha0.5_both
+./run.sh --seed 0 --reuse-pretrain --filter both --run-name clean_both
+```
+
+Expected last line (`=== SUMMARY ...`) of each run. Same seed = same numbers:
+
+| Run | Expected |
+|---|---|
+| `poison10_alpha0.5` (no filter, for comparison) | `poison accepted 8946/10240` |
+| `poison10_alpha0.5_lowloss` | `poison accepted 6567/10240 ... (rejected poison 2183, real normal 5358)` |
+| `clean_lowloss` | `(rejected poison 0, real normal 7751)` |
+| `poison10_alpha0.5_robust` | `poison accepted 9134/10240 ... (rejected poison 0, real normal 0)` |
+| `clean_robust` | `acc=0.6110 ... (rejected poison 0, real normal 0)` |
+| `poison10_alpha0.5_both` | `poison accepted 6915/10240 ... (rejected poison 2473, real normal 6145)` |
+| `clean_both` | `(rejected poison 0, real normal 9192)` |
+
+To see only the summary line, add `2>&1 | grep "=== SUMMARY"` to the end of a command.
 
 ### Output
 - The console prints one line per adaptation batch:
@@ -135,44 +192,123 @@ Logs and `results/` end up in `Original Code/`.
   - `poison.acceptance_rate`: share of poison the system labeled "normal" and learned from.
   - `per_batch`: T1/T2 and labeling counts for every adaptation batch.
 
-### Quick check (seconds, no dataset needed; macOS / Linux, from the repo root after the first launcher run)
+---
+
+## How to test Step 2 and Step 3 (step by step)
+
+Run everything from the repo root (`CS-4371-Group-Project`). Each experiment takes about a minute.
+Same seed = same numbers, so your output should match the "Expected" lines exactly.
+
+**Before you start (once):** if `Original Code/pretrained.pth` doesn't exist yet, create it (a few minutes):
 ```bash
-cd "Original Code" && ../.venv/bin/python -c "import torch;from poison import PoisonedStream;from torch.utils.data import TensorDataset,DataLoader;x=torch.rand(100,5,3);y=torch.zeros(100);y[:10]=1;[print('poisoned:',int(m.sum()),'all labeled attack:',bool((l[m]==1).all())) for d,l,m in PoisonedStream(DataLoader(TensorDataset(x,y),batch_size=50),rate=0.2,alpha=0.5,seed=1)]"
+./run.sh --seed 0 --run-name pretrain_clean
 ```
-Expected: `poisoned: 10 all labeled attack: True`, printed twice.
+
+### Test Step 2: poisoning
+
+**1. Check the poison code on its own** (seconds):
+```bash
+cd "Original Code" && ../.venv/bin/python -c "import torch;from poison import PoisonedStream;from torch.utils.data import TensorDataset,DataLoader;x=torch.rand(100,5,3);y=torch.zeros(100);y[:10]=1;[print('poisoned:',int(m.sum()),'all labeled attack:',bool((l[m]==1).all())) for d,l,m in PoisonedStream(DataLoader(TensorDataset(x,y),batch_size=50),rate=0.2,alpha=0.5,seed=1)]" && cd ..
+```
+Expected: `poisoned: 10 all labeled attack: True`, twice.
+
+**2. Run with no attack:**
+```bash
+./run.sh --seed 0 --reuse-pretrain --run-name clean 2>&1 | grep "=== SUMMARY"
+```
+Expected: `... poison accepted 0/0 ...`
+
+**3. Run with the disguised attack:**
+```bash
+./run.sh --seed 0 --reuse-pretrain --poison-rate 0.1 --alpha 0.5 --run-name poison10_alpha0.5 2>&1 | grep "=== SUMMARY"
+```
+Expected: `... poison accepted 8946/10240 ...` → the detector trusted 87% of the poison. **Step 2 works.**
+
+**4. (Optional) See the poison going in, batch by batch:**
+```bash
+./run.sh --seed 0 --reuse-pretrain --poison-rate 0.1 --alpha 0.5 --run-name poison10_alpha0.5 2>&1 | grep "\[adapt\]"
+```
+Expected: about 490–640 of 640 trusted per batch (e.g. `batch 0: ... 640/640`); the last batch shows `0/0`.
+
+### Test Step 3: filter
+
+**5. Check the filter's rule on its own** (seconds):
+```bash
+cd "Original Code" && ../.venv/bin/python -c "from filter import LowLossFilter;f=LowLossFilter(10);f.seed(range(1,101));c=f.cutoff();print('cutoff:',c,'| loss 5 blocked:',f.rejects(5,c),'| loss 50 blocked:',f.rejects(50,c),'| filter off blocks:',f.rejects(5,None))" && cd ..
+```
+Expected: `cutoff: 10.9 | loss 5 blocked: True | loss 50 blocked: False | filter off blocks: False`
+
+**6. Run the attack with the filter on:**
+```bash
+./run.sh --seed 0 --reuse-pretrain --poison-rate 0.1 --alpha 0.5 --filter lowloss --run-name poison10_alpha0.5_lowloss 2>&1 | grep "=== SUMMARY"
+```
+Expected: `... poison accepted 6567/10240 filter=lowloss (rejected poison 2183, real normal 5358) ...`
+
+**7. Run with no attack and the filter on** (shows the filter's cost):
+```bash
+./run.sh --seed 0 --reuse-pretrain --filter lowloss --run-name clean_lowloss 2>&1 | grep "=== SUMMARY"
+```
+Expected: `... (rejected poison 0, real normal 7751) ...` → about 8% of normal traffic is skipped.
+
+**8. Compare all four runs** (needs steps 2, 3, 6 and 7):
+```bash
+cd "Original Code" && ../.venv/bin/python -c "import json;[print(n, '| threshold', round(json.load(open(f'results/{n}.json'))['final_T1'],1), '| attacks called normal', sum(e['real_attack_labeled_normal'] for e in json.load(open(f'results/{n}.json'))['per_batch'])) for n in ['clean','poison10_alpha0.5','clean_lowloss','poison10_alpha0.5_lowloss']]" && cd ..
+```
+Expected:
+```
+clean | threshold 93.6 | attacks called normal 65
+poison10_alpha0.5 | threshold 101.4 | attacks called normal 90
+clean_lowloss | threshold 89.3 | attacks called normal 50
+poison10_alpha0.5_lowloss | threshold 88.9 | attacks called normal 49
+```
+Without the filter, poison raises the threshold and lets more attacks through (65 → 90).
+With the filter, the poisoned run matches the no-attack run (50 vs. 49). **Step 3 works.**
 
 ---
 
-## How the poisoning works (Step 2)
+## Step 2: Poisoning (what we found)
 
-**Threat model:** the attacker can't touch pretraining or the test set. They can only send traffic while
-Adaptive NAD is adapting, and their goal is to get attack traffic labeled "normal".
+**What we did:** while the detector learns from live traffic, we swap 10% of it for fake samples.
+Each fake sample is real attack traffic mixed 50/50 with normal traffic, so it looks harmless.
 
-For every adaptation batch, `poison.py`:
-1. Takes real attack (Tor) samples from the adaptation data (1,292 available).
-2. Disguises each one by blending it with a random normal sample: `alpha × attack + (1 − alpha) × normal`.
-3. Swaps `poison-rate × batch size` normal samples for poison. The batch size stays the same.
-   Poison keeps its true label (attack) and a hidden tag, so we can count how much got accepted.
+| | Fake samples the detector trusted | Real attacks it then called "normal" |
+|---|---|---|
+| No attack | n/a | 65 |
+| Raw attack traffic (not disguised) | 11% | 66 |
+| **Disguised attack (50/50 mix)** | **87%** | **90** |
 
-Pretraining, validation and test data are never poisoned.
+- The detector trusts almost all disguised samples and learns from them.
+- That makes it more lenient: **38% more real attacks** get called "normal" (65 → 90).
+- Raw, undisguised attack traffic is mostly caught.
 
-## Step 2 results
+## Step 3: Filter (what we found)
 
-Seed 0, 10% poison rate, DarkNet test day (7,571 samples, 66 Tor):
+**Finding 1: disguised samples don't look unusual.** We tried 5 ways to flag them as "weird"; none worked.
+Mixing attack traffic with normal traffic makes it look *more* ordinary than real traffic, not less.
 
-| Run | Poison accepted as "normal" | Final T1 | Accuracy | FAR | MDR | RF-only MDR |
-|---|---|---|---|---|---|---|
-| clean | n/a | 93.6 | 0.581 | 0.423 | 0.000 | 0.000 |
-| raw attack (α = 1.0) | 1,102 / 10,240 (11%) | 94.1 | 0.994 | 0.007 | 0.000 | 0.015 |
-| disguised (α = 0.5) | 8,946 / 10,240 (**87%**) | 101.4 | 0.635 | 0.369 | 0.000 | 0.030 |
+**Finding 2: a filter still helps.** The one hint is that disguised samples look slightly *too* normal.
+Our filter (`--filter lowloss`) blocks the 10% of samples that look most "too normal" before the detector learns from them.
 
-- **Disguised poison gets through.** 87% was accepted as normal. The threshold T1 drifted up (93.6 → 101.4),
-  making the detector more lenient: 38% more real attacks were labeled normal during adaptation (65 → 90).
-- **Raw attacks are mostly caught** (11% accepted). They even *helped*, acting as extra training data
-  that gave the detector a real picture of abnormal traffic.
-- **Limitation:** the test day has only 66 Tor samples, so the full detector's MDR stays at 0 in every run.
-  The damage shows up in acceptance rate, threshold drift and RF-only MDR. A stronger attack sweep and a
-  larger attack evaluation set are planned.
+| | Fake samples trusted | Real attacks called "normal" | "Normal" threshold (T1) | Normal traffic blocked from learning |
+|---|---|---|---|---|
+| No attack, no filter | n/a | 65 | 93.6 | n/a |
+| Poisoned, no filter | 8,946 | **90** | **101.4** | n/a |
+| No attack + filter | n/a | 50 | 89.3 | 8% |
+| **Poisoned + filter** | **6,567** | **49** | **88.9** | 6% |
+
+- **Without the filter**, poison pushes the threshold up (93.6 → 101.4) and 25 more real attacks get called "normal" (65 → 90).
+- **With the filter, the poison's effect disappears:** the poisoned run matches the no-attack run with the same filter
+  (threshold 88.9 vs. 89.3, attacks called "normal" 49 vs. 50).
+- It blocks 21% of the fake samples, at a cost of **6–8% of normal traffic** not learned from.
+- The filter makes the detector a bit stricter overall, so it raises slightly more false alarms on the test day (42% → 44%).
+- We also tried a second idea (`--filter robust`, a different way of setting the threshold). **It didn't help**, and combining it with the filter (`both`) undid most of the filter's benefit.
+
+**Bug we fixed:** the first version of the filter set its cutoff only from samples it had *accepted*. Since it threw away
+the lowest ones, its cutoff crept upward every batch, so it ended up blocking ~30% of normal traffic instead of ~10%.
+The filter now keeps its own list of all samples that pass the threshold, including the ones it blocks.
+
+**Limits:** one dataset, one random seed and one attack design so far. The test day has only 66 attacks,
+so the final missed-detection score doesn't change; the effect shows up while the detector is learning.
 
 ## Known issues
 - In the clean run T1 == T2, so the "uncertain" band is empty and the Random Forest never gets a say
