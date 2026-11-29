@@ -37,6 +37,7 @@ import random
 import shutil
 from sklearn.metrics import confusion_matrix
 from poison import PoisonedStream
+from filter import FILTER_MODES, LowLossFilter
 
 parser = argparse.ArgumentParser(description="Adaptive NAD with optional poisoning of the online-training stream")
 parser.add_argument("--poison-rate", type=float, default=0.0,
@@ -47,16 +48,25 @@ parser.add_argument("--seed", type=int, default=0, help="random seed (torch, num
 parser.add_argument("--reuse-pretrain", action="store_true",
                     help="load pretrained.pth instead of pretraining again (same starting model for every run)")
 parser.add_argument("--run-name", default=None, help="name for results/<run-name>.json")
+# Step 3 options. Default --filter none = same behaviour as Step 2.
+parser.add_argument("--filter", choices=FILTER_MODES, default="none",
+                    help="Step 3 defense: lowloss = reject suspiciously low-loss samples before they update the model; "
+                         "robust = median/MAD thresholds; both = lowloss + robust")
+parser.add_argument("--filter-q", type=float, default=10.0,
+                    help="lowloss filter: reject accepted samples below this percentile of stored normal losses")
 args = parser.parse_args()
 run_name = args.run_name or f"poison{args.poison_rate}_alpha{args.alpha}_seed{args.seed}"
-print(f"=== RUN {run_name}: poison_rate={args.poison_rate} alpha={args.alpha} seed={args.seed} ===")
+print(f"=== RUN {run_name}: poison_rate={args.poison_rate} alpha={args.alpha} seed={args.seed} "
+      f"filter={args.filter} ===")
 
 random.seed(args.seed)
 np.random.seed(args.seed)
 torch.manual_seed(args.seed)
 
 # 初始化LossDatabase
-loss_db = LossDatabase()
+# Step 3: robust -> median/MAD thresholds; lowloss -> filter samples before learning.
+loss_db = LossDatabase(robust=args.filter in ("robust", "both"))
+low_filter = LowLossFilter(args.filter_q) if args.filter in ("lowloss", "both") else None
 
 # 初始化有监督模型
 rf = RandomForestClassifier(n_estimators=100, random_state=42)
@@ -183,12 +193,18 @@ def train_model_with_supervised_labels(model, train_loader, val_loader, rf, loss
 
             # 如果abnormal loss数量过少，则使用单个阈值
             T2_used = None  #for the per-batch log
+            # Step 3: filter cutoff for this batch (None = filter off).
+            low_cut = low_filter.cutoff() if low_filter else None
             if len(loss_db.abnormal_losses) <= 500:
                 T1 = loss_db.get_threshold_normal_losses()
 
                 labels = []
                 for loss in batch_losses:
-                    if loss <= T1:
+                    # Step 3: a "normal" sample must also pass the filter; if blocked it gets
+                    # label -1 and nothing learns from it.
+                    if loss <= T1 and LowLossFilter.rejects(loss, low_cut):
+                        labels.append(-1)  # Step 3: filtered out, learns nothing
+                    elif loss <= T1:
                         labels.append(0)  # Normal
                         loss_db.add_loss(loss, 0)
                     else:
@@ -209,7 +225,10 @@ def train_model_with_supervised_labels(model, train_loader, val_loader, rf, loss
                 labels = []
 
                 for loss in batch_losses:
-                    if loss <= T1:
+                    # Step 3: same filter check as above.
+                    if loss <= T1 and LowLossFilter.rejects(loss, low_cut):
+                        labels.append(-1)  # Step 3: filtered out, learns nothing
+                    elif loss <= T1:
                         labels.append(0)  # Normal
                         loss_db.add_loss(loss, 0)
                     elif loss >= T2:
@@ -232,6 +251,12 @@ def train_model_with_supervised_labels(model, train_loader, val_loader, rf, loss
                     supervised_data_pool.append(data[i, -1, :].detach().cpu().numpy())
                     supervised_labels_pool.append(labels[i])
 
+            # Step 3: record every sample that passed T1 (blocked ones too) for the filter's cutoff.
+            if low_filter:
+                for l in batch_losses:
+                    if float(l) <= float(T1):
+                        low_filter.observe(l)
+
             #record how the pseudo-labeler treated poison vs. real traffic.
             lab = np.array(labels)
             pm = poison_mask.numpy()
@@ -239,6 +264,9 @@ def train_model_with_supervised_labels(model, train_loader, val_loader, rf, loss
             real_atk = (true == 1) & ~pm
             real_norm = (true == 0) & ~pm
             T1_now = float(T1)
+            # Step 3: count what the filter blocked (measurement only; the filter never sees labels).
+            filtered = np.array([LowLossFilter.rejects(l, low_cut) and float(l) <= T1_now for l in batch_losses],
+                                dtype=bool)
             entry = {
                 "batch": batch_idx,
                 "T1": T1_now,
@@ -251,6 +279,10 @@ def train_model_with_supervised_labels(model, train_loader, val_loader, rf, loss
                 "real_attack_labeled_normal": int(((lab == 0) & real_atk).sum()),
                 "real_normal_total": int(real_norm.sum()),
                 "real_normal_labeled_normal": int(((lab == 0) & real_norm).sum()),
+                "filter_cutoff": low_cut,
+                "filter_rejected_poison": int((filtered & pm).sum()),
+                "filter_rejected_real_normal": int((filtered & real_norm).sum()),
+                "filter_rejected_real_attack": int((filtered & real_atk).sum()),
             }
             adapt_log.append(entry)
             print(f"[adapt] batch {batch_idx}: T1={T1_now:.2f} poison accepted as normal "
@@ -318,6 +350,9 @@ else:
     shutil.copyfile('best_model.pth', 'pretrained.pth')
 
 compute_losses(model, loss_db, pretrain_loader)
+# Step 3: start the filter's reference from the clean pretraining losses.
+if low_filter:
+    low_filter.seed(loss_db.normal_losses)
 
 # 继续训练并使用打标签后的样本进行训练
 #  train on the (possibly poisoned) adaptation stream; validate on the clean loader.
@@ -443,6 +478,14 @@ summary = {
         "accepted_as_normal": poison_accepted,
         "acceptance_rate": (poison_accepted / poison_total) if poison_total else None,
     },
+    # Step 3: totals blocked by the filter (poison = benefit, real normal = cost).
+    "filter": {
+        "mode": args.filter,
+        "rejected_poison": sum(e["filter_rejected_poison"] for e in adapt_log),
+        "rejected_real_normal": sum(e["filter_rejected_real_normal"] for e in adapt_log),
+        "rejected_real_attack": sum(e["filter_rejected_real_attack"] for e in adapt_log),
+        "real_normal_total": sum(e["real_normal_total"] for e in adapt_log),
+    },
     "per_batch": adapt_log,
 }
 os.makedirs("results", exist_ok=True)
@@ -450,4 +493,6 @@ with open(f"results/{run_name}.json", "w") as f:
     json.dump(summary, f, indent=2)
 c = summary["test"]["combined"]
 print(f"=== SUMMARY {run_name}: acc={c['accuracy']:.4f} FAR={c['FAR']:.4f} MDR={c['MDR']:.4f} "
-      f"poison accepted {poison_accepted}/{poison_total} -> results/{run_name}.json ===")
+      f"poison accepted {poison_accepted}/{poison_total} filter={args.filter} "
+      f"(rejected poison {summary['filter']['rejected_poison']}, real normal {summary['filter']['rejected_real_normal']}) "
+      f"-> results/{run_name}.json ===")
