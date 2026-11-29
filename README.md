@@ -37,10 +37,11 @@ Original Code/
   LossDatabase.py   ADDED: was missing from the authors' code, rebuilt from the paper
   poison.py         ADDED: our Step 2 poisoning code
   filter.py         ADDED: our Step 3 filter (lowloss); the robust option lives in LossDatabase.py
+  DataSet/DarkNet/Darknet.CSV   CIC-Darknet2020 dataset (included, ~73 MB)
 run.sh              ADDED: macOS / Linux launcher (always uses the project's .venv)
 run.bat             ADDED: Windows launcher (same job; not yet tested on Windows)
 requirements.txt    ADDED: Python packages needed
-.gitignore          ADDED: keeps data, .venv, checkpoints, logs and results out of Git
+.gitignore          ADDED: keeps .venv, cached data, checkpoints, logs and results out of Git
 AI_AUDIT.md         team AI verification log
 ```
 
@@ -78,19 +79,21 @@ chmod +x run.sh
 
 **2. Get the dataset**
 
-Download **CIC-Darknet2020** from the Canadian Institute for Cybersecurity:
-https://www.unb.ca/cic/datasets/darknet2020.html
+The dataset is **included in this repository**, so there is nothing to download:
+```
+Original Code/DataSet/DarkNet/Darknet.CSV   (about 73 MB)
+```
+It is **CIC-Darknet2020** from the Canadian Institute for Cybersecurity (https://www.unb.ca/cic/datasets/darknet2020.html),
+included unmodified so the results can be reproduced. Source paper: A. Habibi Lashkari, G. Kaur, and A. Rahali,
+"DIDarknet: A Contemporary Approach to Detect and Characterize the Darknet Traffic using Deep Image Learning,"
+Int. Conf. on Communication and Network Security (ICCNS), 2020.
 
-Put the CSV here, with this exact name (about 73 MB):
-```
-Original Code/DataSet/DarkNet/Darknet.CSV
-```
 Labels used: `Non-Tor` = normal (0), `Tor` = abnormal (1). Rows with other labels are dropped.
 
 The launchers create the `DataLoader/` cache folder and `logs/` for you.
 (The original code saves into `DataLoader/` but never creates it. Without the launcher, run `mkdir DataLoader` in `Original Code/` first.)
 
-`DataSet/`, `DataLoader/`, `*.pth`, `logs/`, `results/` and `.venv` are in `.gitignore`. Don't commit them.
+`DataLoader/`, `*.pth`, `logs/`, `results/` and `.venv` are in `.gitignore`. Don't commit them.
 Each run writes about **1 GB** of cached data into `DataLoader/` (overwritten each run), so make sure you have a few GB free.
 
 ---
