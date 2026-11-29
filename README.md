@@ -315,3 +315,43 @@ so the final missed-detection score doesn't change; the effect shows up while th
   in the combined decision.
 - The authors' code applies the VAE gradient update once per epoch, on the last batch only. We kept it as published.
 - Results come from one seed so far; multiple seeds are planned.
+
+
+## Research Lineage 
+ 
+Where Adaptive NAD sits in the research: the older work it builds on and the newer work that builds on it.
+ 
+> **Version note:** the paper has six arXiv versions (Oct 2024 – Jun 2026). Versions v2–v4 used CIC-DoHBrw-2020 and reported SPAUC;
+> v6 (Yuan, Huang, Wu) uses NSL-KDD and reports false alarm rate and latency instead. This project and the references below follow **v6**.
+ 
+### Prior work (the foundation)
+ 
+- **D. P. Kingma and M. Welling, "Auto-Encoding Variational Bayes," arXiv:1312.6114, 2013.** https://arxiv.org/abs/1312.6114
+  Adaptive NAD's first-layer model is "adapted from VAE [18]" (v6, Sec. 2.3), and reference [18] is this paper.
+  The VAE loss (reconstruction error + KL divergence) is the anomaly score that T1 and T2 are set on.
+  It is computed in `Original Code/model.py` (`LSTMVAE.loss_function`). Our poisoning attack works by pulling this score down.
+- *(Supporting)* **X. Zhang et al., "AOC-IDS: Autonomous Online Framework with Contrastive Learning for Intrusion Detection," IEEE INFOCOM 2024, pp. 581–590.**
+  https://doi.org/10.1109/INFOCOM52122.2024.10621346
+  v6 names it as prior "real online" work that pseudo-labels streaming data, follows its NSL-KDD setup, and uses it as a baseline.
+### Later work (papers that cite Adaptive NAD)
+ 
+- **S. Liu, Q. He, Y. Chen, F. Zhang, and A. Liu, "MRMamba: Multi-Resolution State-Space Modeling for Robust Multisensor Traffic Attack Detection in Wireless Sensor Networks,"
+  IEEE Internet of Things Journal, vol. 12, no. 24, pp. 53441–53457, Dec. 2025.** https://doi.org/10.1109/JIOT.2025.3616339
+  Uses Adaptive NAD as a comparison baseline ("NAD [51]"; its reference 51 is Adaptive NAD).
+- *(Supporting)* **K. Li, J. Liu, M. Chen, and X. Li, "MVC-IDF: An Online Intrusion Detection Framework for Ship Communication Networks Based on Multi-View Collaboration,"
+  2026 3rd Int. Conf. on Electronic Engineering and Information Systems (EEISS), 2026.** https://doi.org/10.1109/EEiSS69782.2026.11584545
+  Cites Adaptive NAD (reference 19) as related online IDS work, describing its two-layer design and dynamic thresholds.
+### Criticism and follow-up
+ 
+No published paper critiques Adaptive NAD yet. The criticism we found is about the released code:
+GitHub issue [#1 "Missing LossDatabase"](https://github.com/MyLearnCodeSpace/Adaptive-NAD/issues/1) reports it is incomplete,
+and we found more problems (missing loaders, an undefined variable that crashes the Random Forest step). These are the Step 1 fixes listed above.
+ 
+### How this fits together
+ 
+VAE (2013) supplies the anomaly score → AOC-IDS (2024) shows online pseudo-labeling for intrusion detection →
+Adaptive NAD combines them with adaptive dual thresholds and a second-layer classifier → MRMamba (2025) and MVC-IDF (2026) treat it as a baseline and as related work.
+No paper we found tests whether its self-labeling can be poisoned, which is the gap our project explores.
+ 
+All papers were checked to exist (arXiv / Crossref), and each citation link was checked in the actual paper text or reference list.
+AI was used to find and summarize them; the checks and the two AI errors we caught are logged in [AI_AUDIT.md](AI_AUDIT.md).
