@@ -35,18 +35,33 @@ def _to_float(loss):
     return float(loss.item()) if hasattr(loss, "item") else float(loss)
 
 
-def _lognormal_percentile(values, p):
+def _lognormal_percentile(values, p, robust=False):
     logs = [math.log(max(v, _EPS)) for v in values]
     n = len(logs)
-    mu = sum(logs) / n
-    sigma = math.sqrt(sum((x - mu) ** 2 for x in logs) / n)
+    if robust:
+        # Step 3 (--filter robust): median/MAD instead of mean/std, harder for poison to shift.
+        # 1.4826 * MAD matches std on normal data. Didn't help in our runs (see README).
+        logs_sorted = sorted(logs)
+        mu = _median(logs_sorted)
+        sigma = 1.4826 * _median(sorted(abs(x - mu) for x in logs))  # MAD scaled to match std
+    else:
+        mu = sum(logs) / n
+        sigma = math.sqrt(sum((x - mu) ** 2 for x in logs) / n)
     if sigma == 0:
         return math.exp(mu)
     return math.exp(NormalDist().inv_cdf(p) * sigma + mu)
 
 
+def _median(sorted_vals):
+    # Middle value of a sorted list.
+    n = len(sorted_vals)
+    mid = n // 2
+    return sorted_vals[mid] if n % 2 else (sorted_vals[mid - 1] + sorted_vals[mid]) / 2
+
+
 class LossDatabase:
-    def __init__(self, max_size=5000, p_normal=0.95, p_abnormal=0.05):
+    def __init__(self, max_size=5000, p_normal=0.95, p_abnormal=0.05, robust=False):
+        self.robust = robust  # Step 3: robust (median/MAD) fits instead of mean/std
         self.max_size = max_size
         self.p_normal = p_normal
         self.p_abnormal = p_abnormal
@@ -66,12 +81,12 @@ class LossDatabase:
         """T1 alone: high percentile of the normal-loss log-normal fit."""
         if not self.normal_losses:
             return float("inf")  # nothing seen yet: treat everything as normal
-        return _lognormal_percentile(self.normal_losses, self.p_normal)
+        return _lognormal_percentile(self.normal_losses, self.p_normal, self.robust)
 
     def find_intersections(self):
         """Return (T1, T2). Falls back to T2 = T1 if there are no abnormal losses."""
         t1 = self.get_threshold_normal_losses()
         if not self.abnormal_losses:
             return t1, t1
-        t2 = _lognormal_percentile(self.abnormal_losses, self.p_abnormal)
+        t2 = _lognormal_percentile(self.abnormal_losses, self.p_abnormal, self.robust)
         return t1, max(t2, t1)
