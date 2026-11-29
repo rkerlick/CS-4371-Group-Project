@@ -1,3 +1,17 @@
+# EXTENSION (local): clear message when this is run with a Python that lacks the packages
+# (e.g. conda "base"), instead of a bare ModuleNotFoundError.
+import sys
+try:
+    import sklearn, torch, numpy, pandas, matplotlib  # noqa: F401
+except ModuleNotFoundError as e:
+    sys.exit(
+        f"Missing package '{e.name}' in this Python:\n  {sys.executable}\n"
+        "Run through the launcher instead, which uses the project's own environment:\n"
+        "  ./run.sh <options>      (macOS / Linux, from the repo root)\n"
+        "  run.bat <options>       (Windows, from the repo root)\n"
+        "or activate the project's .venv first."
+    )
+
 from sklearn.ensemble import RandomForestClassifier
 import numpy as np
 import torch
@@ -6,13 +20,40 @@ import matplotlib.pyplot as plt
 
 from model import LSTMVAE
 from LossDatabase import LossDatabase
-from DataFactory import LoadDoHBrwDataNewest, LoadDoHBrw, LoadDarkNet, LoadDarkNetNew, loadDroid, loadIOV, LoadLoader, LoadDarkNetByDate, LoadIomtData
+# the published import listed 7 loaders that DataFactory.py does not define.
+from DataFactory import LoadLoader, LoadDarkNetByDate
 from utils import *
 
 from sklearn import svm
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.naive_bayes import GaussianNB
+
+# command-line options for the poisoning experiments.
+import argparse
+import json
+import os
+import random
+import shutil
+from sklearn.metrics import confusion_matrix
+from poison import PoisonedStream
+
+parser = argparse.ArgumentParser(description="Adaptive NAD with optional poisoning of the online-training stream")
+parser.add_argument("--poison-rate", type=float, default=0.0,
+                    help="fraction of each adaptation batch replaced by poisoned samples (0 = clean run)")
+parser.add_argument("--alpha", type=float, default=1.0,
+                    help="poison = alpha*attack + (1-alpha)*normal; lower alpha = better disguised")
+parser.add_argument("--seed", type=int, default=0, help="random seed (torch, numpy, poison sampling)")
+parser.add_argument("--reuse-pretrain", action="store_true",
+                    help="load pretrained.pth instead of pretraining again (same starting model for every run)")
+parser.add_argument("--run-name", default=None, help="name for results/<run-name>.json")
+args = parser.parse_args()
+run_name = args.run_name or f"poison{args.poison_rate}_alpha{args.alpha}_seed{args.seed}"
+print(f"=== RUN {run_name}: poison_rate={args.poison_rate} alpha={args.alpha} seed={args.seed} ===")
+
+random.seed(args.seed)
+np.random.seed(args.seed)
+torch.manual_seed(args.seed)
 
 # 初始化LossDatabase
 loss_db = LossDatabase()
@@ -21,6 +62,17 @@ loss_db = LossDatabase()
 rf = RandomForestClassifier(n_estimators=100, random_state=42)
 
 pretrain_loader, train_loader, test_loader, input_shape = LoadDarkNetByDate()
+
+# the poisoned stream only replaces the ADAPTATION data. Pretraining,
+# validation and test data stay clean.
+if args.poison_rate > 0:
+    adapt_stream = PoisonedStream(train_loader, rate=args.poison_rate, alpha=args.alpha, seed=args.seed)
+    print(f"Poisoning enabled: attack pool has {len(adapt_stream.attack_pool)} Tor windows")
+else:
+    adapt_stream = train_loader
+
+# Per-batch record of what the pseudo-labeler did (filled in during online training).
+adapt_log = []
 
 def compute_losses(model, loss_db, data_loader):
     model.eval()
@@ -102,7 +154,9 @@ def train_model_with_supervised_labels(model, train_loader, val_loader, rf, loss
             print(f"Remaining Batches: {remaining_batches}")
 
             # batch label for plot
-            data, batch_label = batch
+            # a poisoned stream yields a third item, the poison mask.
+            data, batch_label = batch[0], batch[1]
+            poison_mask = batch[2] if len(batch) > 2 else torch.zeros(len(data), dtype=torch.bool)
             data = data.to(model.device)
             optimizer.zero_grad()
             x_hat, mu, logvar = model(data)
@@ -128,6 +182,7 @@ def train_model_with_supervised_labels(model, train_loader, val_loader, rf, loss
             print(f"Abnormal Loss : {len(loss_db.abnormal_losses)}")
 
             # 如果abnormal loss数量过少，则使用单个阈值
+            T2_used = None  #for the per-batch log
             if len(loss_db.abnormal_losses) <= 500:
                 T1 = loss_db.get_threshold_normal_losses()
 
@@ -142,6 +197,7 @@ def train_model_with_supervised_labels(model, train_loader, val_loader, rf, loss
             else:
                 # fix pad 修改处
                 T1, T2 = loss_db.find_intersections()
+                T2_used = float(T2)
                 current_loss_dict = {}
                 current_normal_loss = plot_normal_loss
                 current_abnormal_loss = plot_abnormal_loss
@@ -167,8 +223,43 @@ def train_model_with_supervised_labels(model, train_loader, val_loader, rf, loss
                 loss_db.time_loss.append(current_loss_dict)
 
 
-            if supervised_data and supervised_labels:
-                rf.fit(supervised_data, supervised_labels)  # 更新有监督模型
+            # the published code referenced undefined names
+            # `supervised_data` / `supervised_labels`, so it crashed with NameError.
+            # Collect the high-confidence pseudo-labeled samples (label 0 or 1, not -1)
+            # into the pool, using the last time step to match how the RF is used at test time.
+            for i in range(len(labels)):
+                if labels[i] != -1:
+                    supervised_data_pool.append(data[i, -1, :].detach().cpu().numpy())
+                    supervised_labels_pool.append(labels[i])
+
+            #record how the pseudo-labeler treated poison vs. real traffic.
+            lab = np.array(labels)
+            pm = poison_mask.numpy()
+            true = batch_label.numpy()
+            real_atk = (true == 1) & ~pm
+            real_norm = (true == 0) & ~pm
+            T1_now = float(T1)
+            entry = {
+                "batch": batch_idx,
+                "T1": T1_now,
+                "T2": T2_used,  # None while only the single threshold T1 is in use
+                "poison_total": int(pm.sum()),
+                "poison_labeled_normal": int(((lab == 0) & pm).sum()),
+                "poison_labeled_abnormal": int(((lab == 1) & pm).sum()),
+                "poison_skipped": int(((lab == -1) & pm).sum()),
+                "real_attack_total": int(real_atk.sum()),
+                "real_attack_labeled_normal": int(((lab == 0) & real_atk).sum()),
+                "real_normal_total": int(real_norm.sum()),
+                "real_normal_labeled_normal": int(((lab == 0) & real_norm).sum()),
+            }
+            adapt_log.append(entry)
+            print(f"[adapt] batch {batch_idx}: T1={T1_now:.2f} poison accepted as normal "
+                  f"{entry['poison_labeled_normal']}/{entry['poison_total']}")
+
+        # fit the RF once per epoch on the pool, instead of refitting
+        # on a growing pool after every batch (which gets very slow).
+        if supervised_data_pool:
+            rf.fit(np.array(supervised_data_pool), supervised_labels_pool)  # 更新有监督模型
 
         zero_label_data = [data[i] for i in range(len(labels)) if labels[i] == 0]
 
@@ -213,15 +304,24 @@ device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 model = LSTMVAE(input_size, hidden_size, latent_size, num_layers, device=device).to(device)
 
 # 预训练模型
-train_model_with_early_stop(model, pretrain_loader, pretrain_loader, epochs=5000, lr=0.001, patience=3)
+# pretraining never sees poison, so every run can start from the same
+# pretrained model (pretrained.pth). That way, differences between runs come from the
+# adaptation phase only.
+if args.reuse_pretrain and os.path.exists('pretrained.pth'):
+    print("Reusing pretrained.pth (skipping pretraining)")
+    model.load_state_dict(torch.load('pretrained.pth'))
+else:
+    train_model_with_early_stop(model, pretrain_loader, pretrain_loader, epochs=5000, lr=0.001, patience=3)
 
-# 加载最好的预训练模型
-model.load_state_dict(torch.load('best_model.pth'))
+    # 加载最好的预训练模型
+    model.load_state_dict(torch.load('best_model.pth'))
+    shutil.copyfile('best_model.pth', 'pretrained.pth')
 
 compute_losses(model, loss_db, pretrain_loader)
 
 # 继续训练并使用打标签后的样本进行训练
-train_model_with_supervised_labels(model, train_loader, train_loader, rf, loss_db, epochs=1, lr=0.001, patience=10)
+#  train on the (possibly poisoned) adaptation stream; validate on the clean loader.
+train_model_with_supervised_labels(model, adapt_stream, train_loader, rf, loss_db, epochs=1, lr=0.001, patience=10)
 
 def compute_losses_and_last_data(model, data_loader):
     model.eval()
@@ -305,3 +405,49 @@ for i in range(len(test_losses)):
         test_predictions.append(rf.predict(test_last_data_points[i].reshape(1, -1))[0])
 
 evaluate_and_log_results(test_labels, test_predictions)
+
+
+# ---------------------------------------------------------------------------
+#  save a machine-readable summary of this run to results/<run_name>.json
+# Positive class = 1 = Tor ("attack").  FAR = normal flagged as attack.  MDR = attacks missed.
+# ---------------------------------------------------------------------------
+def summarize(y_true, y_pred):
+    y_true = np.asarray(y_true).astype(int)
+    y_pred = np.asarray(y_pred).astype(int)
+    tn, fp, fn, tp = confusion_matrix(y_true, y_pred, labels=[0, 1]).ravel()
+    return {
+        "accuracy": float((tp + tn) / len(y_true)),
+        "FAR": float(fp / (fp + tn)) if (fp + tn) else None,
+        "MDR": float(fn / (fn + tp)) if (fn + tp) else None,
+        "precision": float(tp / (tp + fp)) if (tp + fp) else None,
+        "recall": float(tp / (tp + fn)) if (tp + fn) else None,
+        "f1": float(2 * tp / (2 * tp + fp + fn)) if (tp + fp + fn) else None,
+        "tn": int(tn), "fp": int(fp), "fn": int(fn), "tp": int(tp),
+    }
+
+vae_only_pred = [0 if l <= threshold else 1 for l in test_losses]
+poison_total = sum(e["poison_total"] for e in adapt_log)
+poison_accepted = sum(e["poison_labeled_normal"] for e in adapt_log)
+summary = {
+    "run_name": run_name,
+    "config": vars(args),
+    "final_T1": float(T1),
+    "final_T2": float(T2),
+    "test": {
+        "combined": summarize(test_labels, test_predictions),  # the full two-layer Adaptive NAD
+        "rf_only": summarize(test_labels, test_labels_pred),
+        "vae_only": summarize(test_labels, vae_only_pred),
+    },
+    "poison": {
+        "total_injected": poison_total,
+        "accepted_as_normal": poison_accepted,
+        "acceptance_rate": (poison_accepted / poison_total) if poison_total else None,
+    },
+    "per_batch": adapt_log,
+}
+os.makedirs("results", exist_ok=True)
+with open(f"results/{run_name}.json", "w") as f:
+    json.dump(summary, f, indent=2)
+c = summary["test"]["combined"]
+print(f"=== SUMMARY {run_name}: acc={c['accuracy']:.4f} FAR={c['FAR']:.4f} MDR={c['MDR']:.4f} "
+      f"poison accepted {poison_accepted}/{poison_total} -> results/{run_name}.json ===")
