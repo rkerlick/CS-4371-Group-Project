@@ -50,7 +50,7 @@ def LoadDarkNetByDate():
     df['Label'] = df['Label'].apply(lambda x: 0 if x == 'Non-Tor' else 1)
 
     # Handle missing values (fill with column means)
-    df = df.fillna(df.mean())
+    df = df.fillna(df.mean(numeric_only=True))
 
     # Replace infinite and extremely large values
     df = df.replace([np.inf, -np.inf], np.nan).dropna()
