@@ -76,6 +76,8 @@ python -m venv .venv
 
 The demo verifies the benchmark archive, runs small examples using the original threshold, simulation, and filtering helpers, and displays the saved clean, poisoned, and defended results. Use the same command with --archive-only for a Python 3.11+ standard-library preview. [Human verification](VERIFY_SUBMISSION.md) and [submission checklist](SUBMISSION_CHECKLIST.md).
 
+For the browser demo, open `presentation/index.html` from a local checkout. The dashboard can also be copied as a standalone HTML file for offline use. [Presentation launch and rebuild instructions](presentation/README.md)
+
 The baseline launcher requires Python 3.9 or newer. Use native Windows CPython 3.11.9 to match the recorded Windows runs. The launchers `run.sh` (macOS / Linux) and `run.bat` (Windows)
 always use the project's own environment in `.venv`, whatever Python or conda environment your terminal has active.
 On the first run they create `.venv` and install `requirements.txt` (torch is over 1 GB, so the first run takes a while).
