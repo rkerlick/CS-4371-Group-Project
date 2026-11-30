@@ -19,8 +19,8 @@ We test that risk, then try to defend against it:
 | 1 | Get the original code running and reproduce a smaller experiment (DarkNet dataset) | ✅ Done |
 | 2 | Inject controlled poisoned samples into the traffic used for updates and measure the effect | ✅ Done |
 | 3 | Add a filter that checks samples before they're allowed to update the model | ✅ Done |
-| 4 | Compare clean vs. poisoned vs. poisoned + filter | ⬜ To do |
-| 5 | Report accuracy, false alarm rate (FAR), missed detection rate (MDR) and change after updates | ⬜ To do |
+| 4 | Compare clean vs. poisoned vs. poisoned + filter | ✅ Done |
+| 5 | Report accuracy, false alarm rate (FAR), missed detection rate (MDR) and change after updates | ✅ Done |
 
 AI use is logged in [AI_AUDIT.md](AI_AUDIT.md). To check Steps 2 and 3 yourself, see **How to test Step 2 and Step 3** below.
 
@@ -39,7 +39,7 @@ Original Code/
   filter.py         ADDED: our Step 3 filter (lowloss); the robust option lives in LossDatabase.py
   DataSet/DarkNet/Darknet.CSV   CIC-Darknet2020 dataset (included, ~73 MB)
 run.sh              ADDED: macOS / Linux launcher (always uses the project's .venv)
-run.bat             ADDED: Windows launcher (same job; not yet tested on Windows)
+run.bat             ADDED: Windows launcher (same job; independently smoke-tested)
 requirements.txt    ADDED: Python packages needed
 .gitignore          ADDED: keeps .venv, cached data, checkpoints, logs and results out of Git
 AI_AUDIT.md         team AI verification log
@@ -62,12 +62,24 @@ To see exactly what we changed, compare a file with the `main` branch (`git diff
 
 Tested with Python 3.12, torch 2.15, numpy 2.5, pandas 3.1, scikit-learn 1.9 and matplotlib 3.11 on macOS (CPU only).
 
-**1. Python environment: nothing to do by hand**
+**1. Clone and set up the Python environment**
 
-You only need Python 3.9 or newer installed (only 3.12 has actually been tested). The launchers `run.sh` (macOS / Linux) and `run.bat` (Windows)
+From PowerShell:
+
+```powershell
+git clone --branch submission-original-defense https://github.com/rkerlick/CS-4371-Group-Project.git
+Set-Location .\CS-4371-Group-Project
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r .\reproducibility\provenance\pip-freeze.txt
+.\.venv\Scripts\python.exe -B '.\Original Code\demo.py'
+```
+
+The demo verifies the benchmark archive, runs small examples using the original threshold, simulation, and filtering helpers, and displays the saved clean, poisoned, and defended results. Use the same command with --archive-only for a Python 3.11+ standard-library preview. [Human verification](VERIFY_SUBMISSION.md) and [submission checklist](SUBMISSION_CHECKLIST.md).
+
+The baseline launcher requires Python 3.9 or newer. Use native Windows CPython 3.11.9 to match the recorded Windows runs. The launchers `run.sh` (macOS / Linux) and `run.bat` (Windows)
 always use the project's own environment in `.venv`, whatever Python or conda environment your terminal has active.
 On the first run they create `.venv` and install `requirements.txt` (torch is over 1 GB, so the first run takes a while).
-`run.sh` has been tested on macOS with conda `base` active. **`run.bat` hasn't been tested on Windows yet.** If it fails, please report the error.
+`run.sh` has been tested on macOS with conda `base` active. The Windows CLI smoke test was independently verified. The Windows launcher expects a native CPython virtual environment with a Scripts directory. MSYS2 uses a different layout.
 
 If you run `python main.py` directly with a Python that doesn't have the packages (for example conda `base`),
 `main.py` stops with a message telling you to use the launcher.
@@ -143,7 +155,7 @@ Logs and `results/` end up in `Original Code/`.
 |---|---|---|
 | `--poison-rate` | `0.0` | Fraction of each adaptation batch replaced by poison (`0.1` = 640 of 6,400). `0` = clean run. |
 | `--alpha` | `1.0` | Disguise level: `poison = alpha × attack + (1 − alpha) × normal`. `1.0` = raw attack, lower = better disguised. |
-| `--seed` | `0` | Random seed. Same seed = same results. |
+| `--seed` | `0` | Random seed. Use the same setup for paired runs. Exact equality across platforms is unestablished. |
 | `--reuse-pretrain` | off | Skip pretraining and load `pretrained.pth`. |
 | `--run-name` | auto | Name used for `results/<run-name>.json`. |
 | `--filter` | `none` | Step 3 defense: `lowloss`, `robust`, `both` or `none`. See "Step 3" below. |
@@ -265,11 +277,15 @@ clean_lowloss | threshold 89.3 | attacks called normal 50
 poison10_alpha0.5_lowloss | threshold 88.9 | attacks called normal 49
 ```
 Without the filter, poison raises the threshold and lets more attacks through (65 → 90).
-With the filter, the poisoned run matches the no-attack run (50 vs. 49). **Step 3 works.**
+With the filter, the two runs have similar adaptation counts (50 clean vs. 49 poisoned).
 
 ---
 
-## Step 2: Poisoning (what we found)
+## Historical benchmark results
+
+The following Step 2 and Step 3 tables preserve the original benchmark results. Runs use the legacy preprocessing and VAE adaptation. The reproducibility investigation below uses the same benchmark implementation.
+
+### Step 2: Poisoning (what we found)
 
 **What we did:** while the detector learns from live traffic, we swap 10% of it for fake samples.
 Each fake sample is real attack traffic mixed 50/50 with normal traffic, so it looks harmless.
@@ -284,7 +300,7 @@ Each fake sample is real attack traffic mixed 50/50 with normal traffic, so it l
 - That makes it more lenient: **38% more real attacks** get called "normal" (65 → 90).
 - Raw, undisguised attack traffic is mostly caught.
 
-## Step 3: Filter (what we found)
+### Step 3: Filter (what we found)
 
 **Finding 1: disguised samples don't look unusual.** We tried 5 ways to flag them as "weird"; none worked.
 Mixing attack traffic with normal traffic makes it look *more* ordinary than real traffic, not less.
@@ -300,25 +316,32 @@ Our filter (`--filter lowloss`) blocks the 10% of samples that look most "too no
 | **Poisoned + filter** | **6,567** | **49** | **88.9** | 6% |
 
 - **Without the filter**, poison pushes the threshold up (93.6 → 101.4) and 25 more real attacks get called "normal" (65 → 90).
-- **With the filter, the poison's effect disappears:** the poisoned run matches the no-attack run with the same filter
+- **With the filter, the measured effect is smaller:** the poisoned run is close to the clean run with the same filter
   (threshold 88.9 vs. 89.3, attacks called "normal" 49 vs. 50).
-- It blocks 21% of the fake samples, at a cost of **6–8% of normal traffic** not learned from.
+- The filter directly rejected about 21% of injected poison windows in the poisoned run, at a cost of **6–8% of normal traffic** not learned from across the two conditions.
 - The filter makes the detector a bit stricter overall, so it raises slightly more false alarms on the test day (42% → 44%).
-- We also tried a second idea (`--filter robust`, a different way of setting the threshold). **It didn't help**, and combining it with the filter (`both`) undid most of the filter's benefit.
+- We also tried a second idea (`--filter robust`, a different way of setting the threshold). The robust threshold alone accepted more poison than unguarded (9,134 vs. 8,946). Combining it with the filter accepted more poison than low-loss alone (6,915 vs. 6,567).
 
 **Bug we fixed:** the first version of the filter set its cutoff only from samples it had *accepted*. Since it threw away
 the lowest ones, its cutoff crept upward every batch, so it ended up blocking ~30% of normal traffic instead of ~10%.
 The filter now keeps its own list of all samples that pass the threshold, including the ones it blocks.
 
-**Limits:** one dataset, one random seed and one attack design so far. The test day has only 66 attacks,
-so the final missed-detection score doesn't change; the effect shows up while the detector is learning.
+**Limits of these original tables:** one dataset, one random seed, and one synthetic poisoning design. The test day has 66 Tor windows. The archived benchmark observed zero misses, while effects appeared during adaptation.
 
-## Known issues
-- In the clean run T1 == T2, so the "uncertain" band is empty and the Random Forest never gets a say
-  in the combined decision.
-- The authors' code applies the VAE gradient update once per epoch, on the last batch only. We kept it as published.
-- Results come from one seed so far; multiple seeds are planned.
+## Reproducibility investigation
 
+The four primary Windows runs matched all 26 checked README fields at their published precision. The archive contains 28 runs: the seed-0 filter sweep and robust/combined comparisons, seeds 1 and 2 on the seed-0 checkpoint, and fresh seed-specific pretraining for seeds 1 and 2. Only the fresh-pretraining experiments vary both pipeline stages. Across the five legacy low-loss q=10 pairs, poisoning changed genuine Tor windows labeled normal by -10 to 0, versus +15 to +30 without filtering.
+
+- Increasing q from 5 to 10 to 20 reduced poison acceptance (7,209, 6,567, 5,526) and increased genuine normal rejection (2.84%, 5.83%, 12.43% in poisoned adaptation). This supports H1 and H2 within the sweep.
+- H3 was partially supported. Filtering increased held-out FAR relative to the unfiltered condition in both the clean and poisoned runs, but FAR did not increase monotonically with q. An intermediate q retained more legitimate traffic than q=20 but accepted more poison. H4 describes that trade-off, and the study has no cost function that identifies a unique optimum.
+
+See the [archive and replay instructions](reproducibility/README.md), [raw-derived results](reproducibility/summary.csv), [paired changes](reproducibility/paired_effects.csv), [researcher-authored hypotheses](reproducibility/hypotheses.md), and [human verification of the legacy benchmark](reproducibility/human_verification.md).
+
+### Known issues in the original benchmark
+
+- T1 equaled T2 at final evaluation in all 28 archived runs. An open band occurred in 194 of 388 adaptation batches. The observations do not establish the cause of final collapse.
+- The inherited adaptation loop allows at most one VAE optimizer step per epoch using accepted samples from the last batch. The legacy benchmark preserves this behavior.
+- The benchmark uses split-specific scaler fits, mean imputation before splitting, and date-based pretraining that can include Tor records. The console helper swaps scalar FPR and FNR. Archived reports use the confusion counts.
 
 ## Research Lineage 
  
@@ -346,7 +369,7 @@ Where Adaptive NAD sits in the research: the older work it builds on and the new
   Cites Adaptive NAD (reference 19) as related online IDS work, describing its two-layer design and dynamic thresholds.
 ### Criticism and follow-up
  
-No published paper critiques Adaptive NAD yet. The criticism we found is about the released code:
+Our literature review found implementation criticism about the released code:
 GitHub issue [#1 "Missing LossDatabase"](https://github.com/MyLearnCodeSpace/Adaptive-NAD/issues/1) reports it is incomplete,
 and we found more problems (missing loaders, an undefined variable that crashes the Random Forest step). These are the Step 1 fixes listed above.
  
