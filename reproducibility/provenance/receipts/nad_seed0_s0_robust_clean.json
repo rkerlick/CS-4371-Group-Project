@@ -1,0 +1,28 @@
+{
+  "name": "nad_seed0_s0_robust_clean",
+  "command": [
+    "<REPO_ROOT>\\.venv\\Scripts\\python.exe",
+    "-B",
+    "<REPO_ROOT>\\Original Code\\main.py",
+    "--seed",
+    "0",
+    "--run-name",
+    "nad_seed0_s0_robust_clean",
+    "--reuse-pretrain",
+    "--filter",
+    "robust",
+    "--filter-q",
+    "10",
+    "--poison-rate",
+    "0.0",
+    "--alpha",
+    "1.0"
+  ],
+  "working_directory": "work/worker_0",
+  "exit_code": 0,
+  "seconds": 86.58,
+  "checkpoint": "checkpoints/seed_0.pth",
+  "checkpoint_sha256": "9772A4F264FB7A6A231B94A5EFE81148CCEE73530E506D63B9EBA4108EE836C9",
+  "raw_sha256": "0F29D18CE07780501B0DF790A7D3F58DEC25AC3179DF069DEC11EC6EA56C5E3B",
+  "log_sha256": "2BC0319F1BD2623CDD9071732474E4E7C8D8B8B75005B7EB2EF055119ACA3E50"
+}

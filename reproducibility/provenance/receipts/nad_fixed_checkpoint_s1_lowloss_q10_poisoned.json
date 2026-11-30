@@ -1,0 +1,28 @@
+{
+  "name": "nad_fixed_checkpoint_s1_lowloss_q10_poisoned",
+  "command": [
+    "<REPO_ROOT>\\.venv\\Scripts\\python.exe",
+    "-B",
+    "<REPO_ROOT>\\Original Code\\main.py",
+    "--seed",
+    "1",
+    "--run-name",
+    "nad_fixed_checkpoint_s1_lowloss_q10_poisoned",
+    "--reuse-pretrain",
+    "--filter",
+    "lowloss",
+    "--filter-q",
+    "10",
+    "--poison-rate",
+    "0.1",
+    "--alpha",
+    "0.5"
+  ],
+  "working_directory": "work/worker_0",
+  "exit_code": 0,
+  "seconds": 88.05,
+  "checkpoint": "checkpoints/seed_0.pth",
+  "checkpoint_sha256": "9772A4F264FB7A6A231B94A5EFE81148CCEE73530E506D63B9EBA4108EE836C9",
+  "raw_sha256": "941EE400CC77F1E6778825BE9AF70621A4F2E8603F219A99A2518437102DA7BE",
+  "log_sha256": "AD5FB4A7B1A4844B268E7A27311C6426F292A8C71729D16DA5CDB00BEFB58D62"
+}

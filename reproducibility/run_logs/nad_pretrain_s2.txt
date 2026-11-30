@@ -1,0 +1,283 @@
+Command: <REPO_ROOT>\.venv\Scripts\python.exe -B "<REPO_ROOT>\Original Code\main.py" --seed 2 --run-name nad_pretrain_s2
+Working directory: <REPO_ROOT>\Original Code\logs\windows_sensitivity_2026-11-29\work\worker_0
+=== RUN nad_pretrain_s2: poison_rate=0.0 alpha=1.0 seed=2 filter=none ===
+<REPO_ROOT>\Original Code\DataFactory.py:59: UserWarning: Could not infer format, so each element will be parsed individually, falling back to `dateutil`. To ensure parsing is consistent and as-expected, please specify a format.
+  df['Timestamp'] = pd.to_datetime(df['Timestamp'])
+All samples are covered.
+All samples are covered.
+All samples are covered.
+Epoch 1, Train Loss: 275.0244664634146, Validation Loss: 269.3361788617886
+Epoch 2, Train Loss: 268.97388211382116, Validation Loss: 262.49032012195124
+Epoch 3, Train Loss: 262.1769054878049, Validation Loss: 258.03368902439024
+Epoch 4, Train Loss: 257.78536585365856, Validation Loss: 251.67220528455286
+Epoch 5, Train Loss: 251.68943089430894, Validation Loss: 246.7358993902439
+Epoch 6, Train Loss: 245.73998983739838, Validation Loss: 240.54405487804877
+Epoch 7, Train Loss: 241.02560975609757, Validation Loss: 234.84006605691056
+Epoch 8, Train Loss: 233.9551575203252, Validation Loss: 228.98338414634145
+Epoch 9, Train Loss: 229.21028963414633, Validation Loss: 221.73188516260163
+Epoch 10, Train Loss: 221.82942073170733, Validation Loss: 214.88170731707316
+Epoch 11, Train Loss: 214.7188262195122, Validation Loss: 207.18146595528455
+Epoch 12, Train Loss: 208.23814786585365, Validation Loss: 200.34361026422764
+Epoch 13, Train Loss: 200.93381605691056, Validation Loss: 191.54095528455284
+Epoch 14, Train Loss: 192.0648755081301, Validation Loss: 183.2036331300813
+Epoch 15, Train Loss: 183.53920223577236, Validation Loss: 175.17533028455284
+Epoch 16, Train Loss: 176.16801321138212, Validation Loss: 167.62934451219513
+Epoch 17, Train Loss: 168.4369156504065, Validation Loss: 161.8523882113821
+Epoch 18, Train Loss: 161.6887068089431, Validation Loss: 157.84209857723576
+Epoch 19, Train Loss: 157.2555513211382, Validation Loss: 154.615625
+Epoch 20, Train Loss: 154.7637449186992, Validation Loss: 151.9896087398374
+Epoch 21, Train Loss: 152.4105055894309, Validation Loss: 149.78837652439023
+Epoch 22, Train Loss: 149.90920985772357, Validation Loss: 146.7589430894309
+Epoch 23, Train Loss: 146.91836890243903, Validation Loss: 143.6853531504065
+Epoch 24, Train Loss: 143.8024644308943, Validation Loss: 140.9661712398374
+Epoch 25, Train Loss: 140.98592479674798, Validation Loss: 139.22002032520325
+Epoch 26, Train Loss: 139.0893292682927, Validation Loss: 137.6793699186992
+Epoch 27, Train Loss: 137.74392784552845, Validation Loss: 136.69325457317072
+Epoch 28, Train Loss: 136.82581300813007, Validation Loss: 136.0672637195122
+Epoch 29, Train Loss: 135.92264989837398, Validation Loss: 135.15114329268292
+Epoch 30, Train Loss: 135.14010416666667, Validation Loss: 134.26876270325204
+Epoch 31, Train Loss: 134.68182164634146, Validation Loss: 134.04009146341463
+Epoch 32, Train Loss: 134.43202489837398, Validation Loss: 133.62644817073172
+Epoch 33, Train Loss: 133.57768038617886, Validation Loss: 132.67705792682926
+Epoch 34, Train Loss: 132.4989837398374, Validation Loss: 132.20376016260164
+Epoch 35, Train Loss: 131.93177083333333, Validation Loss: 131.56899136178862
+Epoch 36, Train Loss: 131.3287093495935, Validation Loss: 131.00397611788617
+Epoch 37, Train Loss: 130.98849085365853, Validation Loss: 130.71161077235772
+Epoch 38, Train Loss: 130.70674542682926, Validation Loss: 130.2714049796748
+Epoch 39, Train Loss: 129.95434451219512, Validation Loss: 130.1305513211382
+Epoch 40, Train Loss: 130.08924034552845, Validation Loss: 129.86970274390245
+Epoch 41, Train Loss: 129.87911585365853, Validation Loss: 129.60168953252034
+Epoch 42, Train Loss: 129.55175304878048, Validation Loss: 129.48733485772357
+Epoch 43, Train Loss: 129.3037982723577, Validation Loss: 129.50778709349592
+Epoch 44, Train Loss: 128.89190802845528, Validation Loss: 128.9916031504065
+Epoch 45, Train Loss: 129.30260416666667, Validation Loss: 128.9957825203252
+Epoch 46, Train Loss: 128.5828125, Validation Loss: 128.3856707317073
+Epoch 47, Train Loss: 128.56747967479674, Validation Loss: 128.15748221544715
+Epoch 48, Train Loss: 128.2301956300813, Validation Loss: 128.06496443089432
+Epoch 49, Train Loss: 127.73193597560976, Validation Loss: 127.30893038617886
+Epoch 50, Train Loss: 128.0359756097561, Validation Loss: 128.05837144308944
+Epoch 51, Train Loss: 127.46426575203252, Validation Loss: 127.32563516260163
+Epoch 52, Train Loss: 127.02256097560975, Validation Loss: 126.78888465447154
+Epoch 53, Train Loss: 127.3036712398374, Validation Loss: 126.76220782520325
+Epoch 54, Train Loss: 126.88151676829268, Validation Loss: 126.81233485772357
+Epoch 55, Train Loss: 126.6532774390244, Validation Loss: 126.46759400406503
+Epoch 56, Train Loss: 126.3348831300813, Validation Loss: 126.02583841463415
+Epoch 57, Train Loss: 126.41471036585367, Validation Loss: 126.11998221544715
+Epoch 58, Train Loss: 126.20241361788618, Validation Loss: 125.61441819105691
+Epoch 59, Train Loss: 125.3692200203252, Validation Loss: 125.52501270325203
+Epoch 60, Train Loss: 126.09193343495934, Validation Loss: 125.21219512195123
+Epoch 61, Train Loss: 125.24057418699186, Validation Loss: 124.99208587398374
+Epoch 62, Train Loss: 124.62130335365853, Validation Loss: 124.71951219512195
+Epoch 63, Train Loss: 124.59258130081301, Validation Loss: 124.41833079268292
+Epoch 64, Train Loss: 124.46373221544715, Validation Loss: 124.23178353658537
+Epoch 65, Train Loss: 123.6932037601626, Validation Loss: 123.48757621951219
+Epoch 66, Train Loss: 123.62654979674797, Validation Loss: 122.88028455284552
+Epoch 67, Train Loss: 123.21173780487806, Validation Loss: 122.70867632113821
+Epoch 68, Train Loss: 122.73188516260163, Validation Loss: 122.27233231707316
+Epoch 69, Train Loss: 122.31636178861788, Validation Loss: 121.88521341463415
+Epoch 70, Train Loss: 121.52869664634146, Validation Loss: 121.32298018292683
+Epoch 71, Train Loss: 121.11289380081301, Validation Loss: 120.6171875
+Epoch 72, Train Loss: 120.71103912601626, Validation Loss: 120.0775787601626
+Epoch 73, Train Loss: 120.0448424796748, Validation Loss: 119.72745172764228
+Epoch 74, Train Loss: 119.6641387195122, Validation Loss: 119.02392022357724
+Epoch 75, Train Loss: 118.83325711382113, Validation Loss: 118.06352896341464
+Epoch 76, Train Loss: 118.34029471544716, Validation Loss: 117.80066056910569
+Epoch 77, Train Loss: 117.42751524390243, Validation Loss: 116.98936737804878
+Epoch 78, Train Loss: 116.99442327235772, Validation Loss: 116.60482723577236
+Epoch 79, Train Loss: 116.50828252032521, Validation Loss: 116.16479928861789
+Epoch 80, Train Loss: 116.5188643292683, Validation Loss: 115.94780233739837
+Epoch 81, Train Loss: 116.07826473577236, Validation Loss: 115.43290142276423
+Epoch 82, Train Loss: 115.23490853658537, Validation Loss: 114.93741107723577
+Epoch 83, Train Loss: 115.06196646341463, Validation Loss: 114.48738567073171
+Epoch 84, Train Loss: 114.3693343495935, Validation Loss: 114.26587906504065
+Epoch 85, Train Loss: 114.51159806910569, Validation Loss: 113.68803353658537
+Epoch 86, Train Loss: 113.69242886178861, Validation Loss: 113.12224339430894
+Epoch 87, Train Loss: 113.45360772357724, Validation Loss: 113.1863694105691
+Epoch 88, Train Loss: 113.64312754065041, Validation Loss: 113.0727769308943
+Epoch 89, Train Loss: 112.44448678861788, Validation Loss: 112.49134908536585
+Epoch 90, Train Loss: 112.95994664634146, Validation Loss: 112.6020706300813
+Epoch 91, Train Loss: 112.4608231707317, Validation Loss: 112.45059705284552
+Epoch 92, Train Loss: 112.30181656504065, Validation Loss: 112.1969512195122
+Epoch 93, Train Loss: 112.27629573170732, Validation Loss: 111.7728150406504
+Epoch 94, Train Loss: 111.68258384146341, Validation Loss: 111.6719512195122
+Epoch 95, Train Loss: 111.87149390243903, Validation Loss: 111.88835111788617
+Epoch 96, Train Loss: 111.86257621951219, Validation Loss: 111.62370426829268
+Epoch 97, Train Loss: 111.3338668699187, Validation Loss: 111.49437245934959
+Epoch 98, Train Loss: 111.36087398373984, Validation Loss: 110.99354674796749
+Epoch 99, Train Loss: 112.22519054878049, Validation Loss: 111.50086382113821
+Epoch 100, Train Loss: 110.9214430894309, Validation Loss: 111.3604293699187
+Epoch 101, Train Loss: 111.01190294715447, Validation Loss: 111.19012957317074
+Early stopping triggered
+Remaining Epochs: 1
+Remaining Batches: 17
+Len of loss_db:
+Normal Loss : 615
+Abnormal Loss : 0
+[adapt] batch 0: T1=194.88 poison accepted as normal 0/0
+Remaining Batches: 16
+Len of loss_db:
+Normal Loss : 5000
+Abnormal Loss : 3
+[adapt] batch 1: T1=132.27 poison accepted as normal 0/0
+Remaining Batches: 15
+Len of loss_db:
+Normal Loss : 5000
+Abnormal Loss : 42
+[adapt] batch 2: T1=95.52 poison accepted as normal 0/0
+Remaining Batches: 14
+Len of loss_db:
+Normal Loss : 5000
+Abnormal Loss : 1851
+[adapt] batch 3: T1=88.99 poison accepted as normal 0/0
+Remaining Batches: 13
+Len of loss_db:
+Normal Loss : 5000
+Abnormal Loss : 3317
+[adapt] batch 4: T1=85.49 poison accepted as normal 0/0
+Remaining Batches: 12
+Len of loss_db:
+Normal Loss : 5000
+Abnormal Loss : 5000
+[adapt] batch 5: T1=84.10 poison accepted as normal 0/0
+Remaining Batches: 11
+Len of loss_db:
+Normal Loss : 5000
+Abnormal Loss : 5000
+[adapt] batch 6: T1=83.50 poison accepted as normal 0/0
+Remaining Batches: 10
+Len of loss_db:
+Normal Loss : 5000
+Abnormal Loss : 5000
+[adapt] batch 7: T1=81.93 poison accepted as normal 0/0
+Remaining Batches: 9
+Len of loss_db:
+Normal Loss : 5000
+Abnormal Loss : 5000
+[adapt] batch 8: T1=83.49 poison accepted as normal 0/0
+Remaining Batches: 8
+Len of loss_db:
+Normal Loss : 5000
+Abnormal Loss : 5000
+[adapt] batch 9: T1=84.34 poison accepted as normal 0/0
+Remaining Batches: 7
+Len of loss_db:
+Normal Loss : 5000
+Abnormal Loss : 5000
+[adapt] batch 10: T1=85.33 poison accepted as normal 0/0
+Remaining Batches: 6
+Len of loss_db:
+Normal Loss : 5000
+Abnormal Loss : 5000
+[adapt] batch 11: T1=87.69 poison accepted as normal 0/0
+Remaining Batches: 5
+Len of loss_db:
+Normal Loss : 5000
+Abnormal Loss : 5000
+[adapt] batch 12: T1=88.62 poison accepted as normal 0/0
+Remaining Batches: 4
+Len of loss_db:
+Normal Loss : 5000
+Abnormal Loss : 5000
+[adapt] batch 13: T1=89.84 poison accepted as normal 0/0
+Remaining Batches: 3
+Len of loss_db:
+Normal Loss : 5000
+Abnormal Loss : 5000
+[adapt] batch 14: T1=89.16 poison accepted as normal 0/0
+Remaining Batches: 2
+Len of loss_db:
+Normal Loss : 5000
+Abnormal Loss : 5000
+[adapt] batch 15: T1=89.87 poison accepted as normal 0/0
+Remaining Batches: 1
+Len of loss_db:
+Normal Loss : 5000
+Abnormal Loss : 5000
+[adapt] batch 16: T1=94.73 poison accepted as normal 0/0
+Epoch 1, Train Loss: 97.35372700771883, Validation Loss: 89.6860163397351
+RF Result: 
+accuracy: 0.6565843349623564
+f1_score macro: 0.41940389545577356
+recall macro: 0.826782145236509
+precision macro: 0.5123780945236309
+f1_score binary: 0.048316251830161056
+recall binary: 1.0
+precision binary: 0.024756189047261814
+f1_score micro: 0.6565843349623564
+recall micro: 0.6565843349623564
+precision micro: 0.6565843349623564
+TP: [4905   66]
+FP: [   0 2600]
+cnf_matrix: [[4905 2600]
+ [   0   66]]
+ravel: (np.int64(4905), np.int64(2600), np.int64(0), np.int64(66))
+ravel: (np.int64(66), np.int64(0), np.int64(2600), np.int64(4905))
+fpr: 0.0
+fnr: 0.346435709526982
+all TPR: [0.65356429 1.        ]
+all TNR: [1.         0.65356429]
+all PPV: [1.         0.02475619]
+all NPV: [0.02475619 1.        ]
+all FPR: [0.         0.34643571]
+all FNR: [0.34643571 0.        ]
+all FDR: [0.         0.97524381]
+AUC: 0.826782145236509
+SPAUC: 0.5241863905325443
+LSTM-VAE Result: 
+accuracy: 0.5914674415532954
+f1_score macro: 0.39069252250546904
+recall macro: 0.7939373750832779
+precision macro: 0.5104463437796771
+f1_score binary: 0.04093023255813953
+recall binary: 1.0
+precision binary: 0.020892687559354226
+f1_score micro: 0.5914674415532954
+recall micro: 0.5914674415532954
+precision micro: 0.5914674415532954
+TP: [4412   66]
+FP: [   0 3093]
+cnf_matrix: [[4412 3093]
+ [   0   66]]
+ravel: (np.int64(4412), np.int64(3093), np.int64(0), np.int64(66))
+ravel: (np.int64(66), np.int64(0), np.int64(3093), np.int64(4412))
+fpr: 0.0
+fnr: 0.4121252498334444
+all TPR: [0.58787475 1.        ]
+all TNR: [1.         0.58787475]
+all PPV: [1.         0.02089269]
+all NPV: [0.02089269 1.        ]
+all FPR: [0.         0.41212525]
+all FNR: [0.41212525 0.        ]
+all FDR: [0.         0.97910731]
+AUC: 0.7939373750832778
+SPAUC: 0.5182877796844819
+T1: 94.7911051629152, T2: 94.7911051629152
+accuracy: 0.5923920221899353
+f1_score macro: 0.39110674837467624
+recall macro: 0.7944037308461026
+precision macro: 0.5104695431472082
+f1_score binary: 0.041019266625233065
+recall binary: 1.0
+precision binary: 0.020939086294416244
+f1_score micro: 0.5923920221899353
+recall micro: 0.5923920221899353
+precision micro: 0.5923920221899353
+TP: [4419   66]
+FP: [   0 3086]
+cnf_matrix: [[4419 3086]
+ [   0   66]]
+ravel: (np.int64(4419), np.int64(3086), np.int64(0), np.int64(66))
+ravel: (np.int64(66), np.int64(0), np.int64(3086), np.int64(4419))
+fpr: 0.0
+fnr: 0.4111925383077948
+all TPR: [0.58880746 1.        ]
+all TNR: [1.         0.58880746]
+all PPV: [1.         0.02093909]
+all NPV: [0.02093909 1.        ]
+all FPR: [0.         0.41119254]
+all FNR: [0.41119254 0.        ]
+all FDR: [0.         0.97906091]
+AUC: 0.7944037308461026
+SPAUC: 0.518358342888479
+=== SUMMARY nad_pretrain_s2: acc=0.5924 FAR=0.4112 MDR=0.0000 poison accepted 0/0 filter=none (rejected poison 0, real normal 0) -> results/nad_pretrain_s2.json ===
+Process exit: 0; elapsed seconds: 97.72

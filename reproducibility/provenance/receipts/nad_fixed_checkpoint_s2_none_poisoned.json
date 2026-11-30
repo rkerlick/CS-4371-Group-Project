@@ -1,0 +1,28 @@
+{
+  "name": "nad_fixed_checkpoint_s2_none_poisoned",
+  "command": [
+    "<REPO_ROOT>\\.venv\\Scripts\\python.exe",
+    "-B",
+    "<REPO_ROOT>\\Original Code\\main.py",
+    "--seed",
+    "2",
+    "--run-name",
+    "nad_fixed_checkpoint_s2_none_poisoned",
+    "--reuse-pretrain",
+    "--filter",
+    "none",
+    "--filter-q",
+    "10",
+    "--poison-rate",
+    "0.1",
+    "--alpha",
+    "0.5"
+  ],
+  "working_directory": "work/worker_0",
+  "exit_code": 0,
+  "seconds": 93.97,
+  "checkpoint": "checkpoints/seed_0.pth",
+  "checkpoint_sha256": "9772A4F264FB7A6A231B94A5EFE81148CCEE73530E506D63B9EBA4108EE836C9",
+  "raw_sha256": "47A46B761C7B5076A8EC3BBB6A8D0B8B056FFFBA11E7CDF902DBCDFBD84B93B3",
+  "log_sha256": "05C535641C9297E73E495A7ACBED7E0DF09778C76A1DCA1D412AED775729FF21"
+}
