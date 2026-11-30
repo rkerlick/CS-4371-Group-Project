@@ -1,0 +1,4 @@
+# Preserve archived bytes and recognize Windows line endings in whitespace checks.
+* -text whitespace=cr-at-eol
+# Console logs retain trailing spaces from the original metric labels.
+run_logs/*.txt whitespace=cr-at-eol,-blank-at-eol

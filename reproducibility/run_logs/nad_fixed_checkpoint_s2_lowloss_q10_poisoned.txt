@@ -1,0 +1,187 @@
+Command: <REPO_ROOT>\.venv\Scripts\python.exe -B "<REPO_ROOT>\Original Code\main.py" --seed 2 --run-name nad_fixed_checkpoint_s2_lowloss_q10_poisoned --reuse-pretrain --filter lowloss --filter-q 10 --poison-rate 0.1 --alpha 0.5
+Working directory: <REPO_ROOT>\Original Code\logs\windows_sensitivity_2026-11-29\work\worker_0
+Input checkpoint SHA-256: 9772A4F264FB7A6A231B94A5EFE81148CCEE73530E506D63B9EBA4108EE836C9
+=== RUN nad_fixed_checkpoint_s2_lowloss_q10_poisoned: poison_rate=0.1 alpha=0.5 seed=2 filter=lowloss ===
+<REPO_ROOT>\Original Code\DataFactory.py:59: UserWarning: Could not infer format, so each element will be parsed individually, falling back to `dateutil`. To ensure parsing is consistent and as-expected, please specify a format.
+  df['Timestamp'] = pd.to_datetime(df['Timestamp'])
+All samples are covered.
+All samples are covered.
+All samples are covered.
+Poisoning enabled: attack pool has 1292 Tor windows
+Reusing pretrained.pth (skipping pretraining)
+Remaining Epochs: 1
+Remaining Batches: 17
+Len of loss_db:
+Normal Loss : 615
+Abnormal Loss : 0
+<REPO_ROOT>\Original Code\filter.py:46: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at C:\actions-runner\_work\pytorch\pytorch\torch\csrc\autograd\generated\python_variable_methods.cpp:821.)
+  return cut is not None and float(loss) < cut
+[adapt] batch 0: T1=194.95 poison accepted as normal 576/640
+Remaining Batches: 16
+Len of loss_db:
+Normal Loss : 5000
+Abnormal Loss : 3
+[adapt] batch 1: T1=125.78 poison accepted as normal 328/640
+Remaining Batches: 15
+Len of loss_db:
+Normal Loss : 5000
+Abnormal Loss : 35
+[adapt] batch 2: T1=112.05 poison accepted as normal 549/640
+Remaining Batches: 14
+Len of loss_db:
+Normal Loss : 5000
+Abnormal Loss : 586
+[adapt] batch 3: T1=104.26 poison accepted as normal 486/640
+Remaining Batches: 13
+Len of loss_db:
+Normal Loss : 5000
+Abnormal Loss : 1305
+[adapt] batch 4: T1=93.97 poison accepted as normal 460/640
+Remaining Batches: 12
+Len of loss_db:
+Normal Loss : 5000
+Abnormal Loss : 2554
+[adapt] batch 5: T1=91.29 poison accepted as normal 461/640
+Remaining Batches: 11
+Len of loss_db:
+Normal Loss : 5000
+Abnormal Loss : 3524
+[adapt] batch 6: T1=88.02 poison accepted as normal 447/640
+Remaining Batches: 10
+Len of loss_db:
+Normal Loss : 5000
+Abnormal Loss : 5000
+[adapt] batch 7: T1=86.48 poison accepted as normal 451/640
+Remaining Batches: 9
+Len of loss_db:
+Normal Loss : 5000
+Abnormal Loss : 5000
+[adapt] batch 8: T1=88.38 poison accepted as normal 459/640
+Remaining Batches: 8
+Len of loss_db:
+Normal Loss : 5000
+Abnormal Loss : 5000
+[adapt] batch 9: T1=89.84 poison accepted as normal 465/640
+Remaining Batches: 7
+Len of loss_db:
+Normal Loss : 5000
+Abnormal Loss : 5000
+[adapt] batch 10: T1=91.16 poison accepted as normal 378/640
+Remaining Batches: 6
+Len of loss_db:
+Normal Loss : 5000
+Abnormal Loss : 5000
+[adapt] batch 11: T1=90.07 poison accepted as normal 375/640
+Remaining Batches: 5
+Len of loss_db:
+Normal Loss : 5000
+Abnormal Loss : 5000
+[adapt] batch 12: T1=89.86 poison accepted as normal 369/640
+Remaining Batches: 4
+Len of loss_db:
+Normal Loss : 5000
+Abnormal Loss : 5000
+[adapt] batch 13: T1=90.63 poison accepted as normal 374/640
+Remaining Batches: 3
+Len of loss_db:
+Normal Loss : 5000
+Abnormal Loss : 5000
+[adapt] batch 14: T1=90.28 poison accepted as normal 244/640
+Remaining Batches: 2
+Len of loss_db:
+Normal Loss : 5000
+Abnormal Loss : 5000
+[adapt] batch 15: T1=89.70 poison accepted as normal 220/640
+Remaining Batches: 1
+Len of loss_db:
+Normal Loss : 5000
+Abnormal Loss : 5000
+[adapt] batch 16: T1=89.22 poison accepted as normal 0/0
+Epoch 1, Train Loss: 90.78689648280893, Validation Loss: 89.83667374508516
+RF Result: 
+accuracy: 0.904239862633734
+f1_score macro: 0.5506506753573465
+recall macro: 0.9441897320977934
+precision macro: 0.5411176569305389
+f1_score binary: 0.15204678362573099
+recall binary: 0.9848484848484849
+precision binary: 0.08238276299112801
+f1_score micro: 0.904239862633734
+recall micro: 0.904239862633734
+precision micro: 0.904239862633734
+TP: [6781   65]
+FP: [  1 724]
+cnf_matrix: [[6781  724]
+ [   1   65]]
+ravel: (np.int64(6781), np.int64(724), np.int64(1), np.int64(65))
+ravel: (np.int64(65), np.int64(1), np.int64(724), np.int64(6781))
+fpr: 0.015151515151515152
+fnr: 0.09646902065289807
+all TPR: [0.90353098 0.98484848]
+all TNR: [0.98484848 0.90353098]
+all PPV: [0.99985255 0.08238276]
+all NPV: [0.08238276 0.99985255]
+all FPR: [0.01515152 0.09646902]
+all FNR: [0.09646902 0.01515152]
+all FDR: [1.47449130e-04 9.17617237e-01]
+AUC: 0.9441897320977933
+SPAUC: 0.6180636045967538
+LSTM-VAE Result: 
+accuracy: 0.560031699907542
+f1_score macro: 0.3764522321607278
+recall macro: 0.7780812791472351
+precision macro: 0.5097144539299382
+f1_score binary: 0.038117239387814035
+recall binary: 1.0
+precision binary: 0.01942890785987636
+f1_score micro: 0.560031699907542
+recall micro: 0.560031699907542
+precision micro: 0.560031699907542
+TP: [4174   66]
+FP: [   0 3331]
+cnf_matrix: [[4174 3331]
+ [   0   66]]
+ravel: (np.int64(4174), np.int64(3331), np.int64(0), np.int64(66))
+ravel: (np.int64(66), np.int64(0), np.int64(3331), np.int64(4174))
+fpr: 0.0
+fnr: 0.44383744170552963
+all TPR: [0.55616256 1.        ]
+all TNR: [1.         0.55616256]
+all PPV: [1.         0.01942891]
+all NPV: [0.01942891 1.        ]
+all FPR: [0.         0.44383744]
+all FNR: [0.44383744 0.        ]
+all FDR: [0.         0.98057109]
+AUC: 0.7780812791472351
+SPAUC: 0.5160650917180488
+T1: 89.24606350496603, T2: 89.24606350496603
+accuracy: 0.5589750363228108
+f1_score macro: 0.3759678248659388
+recall macro: 0.7775483011325783
+precision macro: 0.5096916299559472
+f1_score binary: 0.03802938634399308
+recall binary: 1.0
+precision binary: 0.019383259911894272
+f1_score micro: 0.5589750363228108
+recall micro: 0.5589750363228108
+precision micro: 0.5589750363228108
+TP: [4166   66]
+FP: [   0 3339]
+cnf_matrix: [[4166 3339]
+ [   0   66]]
+ravel: (np.int64(4166), np.int64(3339), np.int64(0), np.int64(66))
+ravel: (np.int64(66), np.int64(0), np.int64(3339), np.int64(4166))
+fpr: 0.0
+fnr: 0.44490339773484344
+all TPR: [0.5550966 1.       ]
+all TNR: [1.        0.5550966]
+all PPV: [1.         0.01938326]
+all NPV: [0.01938326 1.        ]
+all FPR: [0.        0.4449034]
+all FNR: [0.4449034 0.       ]
+all FDR: [0.         0.98061674]
+AUC: 0.7775483011325783
+SPAUC: 0.5159958839204122
+=== SUMMARY nad_fixed_checkpoint_s2_lowloss_q10_poisoned: acc=0.5590 FAR=0.4449 MDR=0.0000 poison accepted 6642/10240 filter=lowloss (rejected poison 2234, real normal 5470) -> results/nad_fixed_checkpoint_s2_lowloss_q10_poisoned.json ===
+Process exit: 0; elapsed seconds: 87.66

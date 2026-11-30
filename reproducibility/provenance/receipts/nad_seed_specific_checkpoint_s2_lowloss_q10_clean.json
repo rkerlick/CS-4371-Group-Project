@@ -1,0 +1,28 @@
+{
+  "name": "nad_seed_specific_checkpoint_s2_lowloss_q10_clean",
+  "command": [
+    "<REPO_ROOT>\\.venv\\Scripts\\python.exe",
+    "-B",
+    "<REPO_ROOT>\\Original Code\\main.py",
+    "--seed",
+    "2",
+    "--run-name",
+    "nad_seed_specific_checkpoint_s2_lowloss_q10_clean",
+    "--reuse-pretrain",
+    "--filter",
+    "lowloss",
+    "--filter-q",
+    "10",
+    "--poison-rate",
+    "0.0",
+    "--alpha",
+    "1.0"
+  ],
+  "working_directory": "work/worker_0",
+  "exit_code": 0,
+  "seconds": 75.42,
+  "checkpoint": "checkpoints/seed_2.pth",
+  "checkpoint_sha256": "A6EF79C1FE2F5E6BC0F061D0447B0969D89EAF9F3742F4D06B26C10214534FE4",
+  "raw_sha256": "D526723E994B197E12470E545D204B92E217193AE035A30C2D0E81F99D998F35",
+  "log_sha256": "ADDE1E1031AB6B8743121284AA7B561FE1251615C1D5AAAC3ADB7E878D61D2FF"
+}

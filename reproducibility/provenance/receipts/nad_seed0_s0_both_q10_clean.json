@@ -1,0 +1,28 @@
+{
+  "name": "nad_seed0_s0_both_q10_clean",
+  "command": [
+    "<REPO_ROOT>\\.venv\\Scripts\\python.exe",
+    "-B",
+    "<REPO_ROOT>\\Original Code\\main.py",
+    "--seed",
+    "0",
+    "--run-name",
+    "nad_seed0_s0_both_q10_clean",
+    "--reuse-pretrain",
+    "--filter",
+    "both",
+    "--filter-q",
+    "10",
+    "--poison-rate",
+    "0.0",
+    "--alpha",
+    "1.0"
+  ],
+  "working_directory": "work/worker_0",
+  "exit_code": 0,
+  "seconds": 80.14,
+  "checkpoint": "checkpoints/seed_0.pth",
+  "checkpoint_sha256": "9772A4F264FB7A6A231B94A5EFE81148CCEE73530E506D63B9EBA4108EE836C9",
+  "raw_sha256": "64A01B4B530A8886CFAD40CF7AB25030BE2B890EE8C04FA84F83F5B836F0029F",
+  "log_sha256": "16B8BBE8EED839C5D0D5AF80706AD9CAD8488F3671808F843DC5839F5F27F703"
+}

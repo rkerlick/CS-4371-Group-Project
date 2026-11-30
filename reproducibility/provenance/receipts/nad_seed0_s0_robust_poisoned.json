@@ -1,0 +1,28 @@
+{
+  "name": "nad_seed0_s0_robust_poisoned",
+  "command": [
+    "<REPO_ROOT>\\.venv\\Scripts\\python.exe",
+    "-B",
+    "<REPO_ROOT>\\Original Code\\main.py",
+    "--seed",
+    "0",
+    "--run-name",
+    "nad_seed0_s0_robust_poisoned",
+    "--reuse-pretrain",
+    "--filter",
+    "robust",
+    "--filter-q",
+    "10",
+    "--poison-rate",
+    "0.1",
+    "--alpha",
+    "0.5"
+  ],
+  "working_directory": "work/worker_0",
+  "exit_code": 0,
+  "seconds": 89.81,
+  "checkpoint": "checkpoints/seed_0.pth",
+  "checkpoint_sha256": "9772A4F264FB7A6A231B94A5EFE81148CCEE73530E506D63B9EBA4108EE836C9",
+  "raw_sha256": "3F913277AB741190FE474D6230CA5A97C662EB869ECF3EB67DAA50FED99AC5D3",
+  "log_sha256": "5C6743EA26FF48CEE914C1C9BDAF5607FA37E3FD7954EF902634576C9915D09F"
+}

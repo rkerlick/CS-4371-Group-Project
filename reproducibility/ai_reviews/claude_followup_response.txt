@@ -1,0 +1,104 @@
+Your evidence confirms my findings 1–3 and part of 4. It also forces me to revise two of my claims.
+
+## 1. Reassessing my original findings
+
+**F1: VAE update outside the batch loop.** Confirmed. Together with your closed final bands, it implies something I did not state before. Only one path from poison to results appears to be live:
+
+```
+poison -> pseudo-label "normal" -+-> loss_db normal DB -> T1 -> test FAR/MDR   (live)
+                                 +-> RF pool -> RF (bands closed, never queried at test)
+                                 +-> VAE (one step, last batch only)
+```
+
+If `combined` equals `vae_only` in all 28 comparisons, your poisoning experiments measure threshold poisoning of a nearly frozen pretrained VAE. That is narrower than "poisoning of online adaptation". Please verify that equality directly.
+
+**F2: per-split scaler.** Confirmed, but its effect on FAR is still unmeasured. A test-day-fitted scaler plus substantial FAR and zero misses is consistent with a miscalibrated T1. That is a hypothesis, not a result.
+
+**F3: FPR/FNR swap.** Confirmed. I'm leaving two questions open:
+- Which printout fed the README? The JSON `summarize()` is correct and the scalar console values are not.
+- Is the hard-label "AUC" and pAUC reported anywhere?
+
+**F4: contaminated pretraining.** Stronger than I claimed, and I retract one remark.
+- Earlier I called the paper's "5% (610 samples)" arithmetically inconsistent, since 5% of 93,309 is about 4,665. Your 610 Non-Tor records on the pretraining day match that number exactly. So the "5%" label in v6 is probably the error, and the paper's pretraining set is probably normal-only. Yours includes 34 Tor records. This is inference from a numeric match, not proof.
+- The 34 Tor records are about 5.3% of the 644 pretraining records. That is the same order of magnitude as your 10% poison budget. A "clean" baseline run therefore isn't clean, which weakens the threat-model premise that the attacker can't touch pretraining.
+- Band closure is now confirmed in 28 of 28 runs. The mechanism is still unexplained.
+
+**F5: the filter premise.** I said the filter rejects about q% of whatever passes T1, and that it beats chance only if poison is concentrated in the low-loss tail. Your sweep shows it does beat chance, so I'm revising that. My new concern is circularity, covered in section 5.
+
+## 2. Original concerns still unresolved
+
+- **Pretraining and thresholds:** "Validation" on the training loader, and in-sample losses seeding T1.
+- **Threshold assumptions:** The p_abnormal = 0.05 assumption and the log-normal fit adequacy on real losses.
+- **Model and scoring:** The decoder cell-state bypass and the stochastic scoring. Hyperparameter alignment (window 30 versus the paper).
+- **Poison defaults:** The `--alpha 1.0` default behavior is untested.
+- **Evaluation protocol:** The RF seed is fixed at 42, and the test set is a single day. Timestamp parsing format is unverified.
+- **Origin of F1:** Whether the one-step placement is yours or inherited from the authors.
+
+## 3. Conclusions your evidence doesn't justify
+
+- **"34 of 615 windows contain Tor."** I need the definition. If it means last-row label, windows touching any Tor record could be anywhere from about 63 (one contiguous block) up to all 615 (scattered). Exposure is then larger than 5.5%.
+- **206 / 3,048 / 39,343 backward steps.** These are counts, not magnitudes. Flow records are often written at flow end, so some local disorder is expected. Report the magnitude and class contiguity before attributing effects to it.
+- **"Threshold tests passed."** These show `LossDatabase` matches your reading of the paper on synthetic inputs. They say nothing about fidelity to the authors' unreleased version. They also say nothing about whether real losses are log-normal, especially in-sample ones.
+- **"194 of 388 open, 0 of 28 final open."** This justifies "the RF layer is unused at final evaluation in these 28 runs". It does not justify any cause. Log the raw pre-clamp T2 against T1 each batch. Also sweep p_abnormal, since it is an assumed parameter.
+- **"0 of 66 missed."** A 95% upper bound for 0/66 is about 5.4%. The 66 windows overlap heavily, so the effective sample is far smaller. It is a ceiling effect, not evidence of robustness. Zero MDR everywhere means the benchmark can't register harm through misses.
+- **Poison harm direction.** Low-loss poison entering the normal DB probably lowers μ and σ, which lowers T1. That raises FAR and does not cause misses. Poisoning could even look beneficial on FAR. Compare final T1 for clean versus poisoned runs to check.
+- **Filter sweep.** Poison acceptance fell, but no downstream metric moved. It is also seed 0, one alpha and one rate. T1 differs between runs, so the acceptance changes aren't purely filter rejections.
+- **Cross-platform match (26 README fields) and archive verification (97 files, 28 recomputed rows).** These establish provenance and determinism. They do not establish validity, because a faithful reproduction of a pipeline with confirmed defects reproduces the defects.
+
+## 4. Prioritized corrections
+
+Preserving the original benchmark first is right. After tagging it, change one defect at a time and re-run the filter sweep at each step. Record the T1 trajectory, poison acceptance, conditional rejection, FAR/MDR and AUROC. That gives you the measured effect of each defect instead of my guesses.
+
+1. Fix the metrics, and add threshold-free AUROC from the loss scores.
+2. Make pretraining normal-only, add a held-out validation split, and seed T1 from held-out losses.
+3. Fit one scaler on pretraining data only. Decide between [0, 1] and [-1, 1].
+4. Train the VAE inside the loop on accepted samples. Alternatively, state explicitly that you study threshold poisoning only.
+5. Rebuild the evaluation: multiple seeds, block-bootstrap CIs, more attack windows, and a poison dose sweep until MDR leaves zero.
+6. Add a clean-plus-filter control, because the filter may shift T1 without any attack.
+7. Sort chronologically with an explicit date format.
+8. Resolve the band question (raw T2, p_abnormal sensitivity), or drop the two-layer claims.
+
+## 5. Would the conditional rejection comparison help?
+
+Yes. Your acceptance numbers mix T1 passing with filter rejection, so conditioning isolates the filter.
+
+Back-of-envelope, assuming T1-pass rates are similar across runs, your numbers imply:
+
+| q | Poison rejected among T1-passers | Enrichment vs. normals at about q% |
+|---|---|---|
+| 5 | about 19% | about 3.9× |
+| 10 | about 27% | about 2.7× |
+| 20 | about 38% | about 1.9× |
+
+The enrichment column is circular, because it assumes the normal conditional rate is about q.
+
+Your normal-rejection figures look unconditional. If they are, they would imply only about 57–62% of genuine normals pass T1 before filtering. I can't verify that, but your logs can. Compare the T1-pass rates and loss quantiles of poison against real normals.
+
+Poison passing at 87% versus roughly 60% for real normals would suggest that blended windows are easier to reconstruct than real traffic, an averaging artifact. A low-loss filter evaluated against poison that is low-loss by construction is circular. Test loss-matched poison (real Tor windows just under T1) and a range of alphas. If you compute the filter's ROC from per-sample losses, I'd expect modest separation. Under my assumptions the AUROC is around 0.6, so q=20 would still accept 54% of poison.
+
+The comparison is necessary but not sufficient. It still needs seeds and an outcome metric, T1 shift or AUROC.
+
+## 6. Necessary versus optional
+
+**Necessary for validity:**
+- Metric fix.
+- Normal-only pretraining with held-out validation.
+- Consistent scaling.
+- In-loop VAE training, or an explicitly narrowed claim.
+- Threshold-free metrics.
+- Multi-seed evaluation with CIs.
+- Poison generator variants.
+- The clean-plus-filter control.
+
+**Necessary only for fidelity to the paper's online claim:**
+- Chronological ordering.
+- An operative second layer.
+
+**Optional or recommended:**
+- Removing the decoder cell bypass.
+- Scoring with μ instead of sampled z, which is cheap and recommended.
+- Hyperparameter alignment.
+- River incremental RF.
+- Best-fit distribution selection.
+- Traffic-level poison realism.
+- Version pinning and GPU determinism flags.
