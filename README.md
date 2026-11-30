@@ -308,7 +308,7 @@ Each fake sample is real attack traffic mixed 50/50 with normal traffic, so it l
 Mixing attack traffic with normal traffic makes it look *more* ordinary than real traffic, not less.
 
 **Finding 2: a filter still helps.** The one hint is that disguised samples look slightly *too* normal.
-Our filter (`--filter lowloss`) blocks the 10% of samples that look most "too normal" before the detector learns from them.
+At q=10, our filter (`--filter lowloss`) blocks candidates whose loss is below the 10th percentile of its rolling reference, so they are excluded from learning. The fraction blocked depends on the run.
 
 | | Fake samples trusted | Real attacks called "normal" | "Normal" threshold (T1) | Normal traffic blocked from learning |
 |---|---|---|---|---|
@@ -332,10 +332,10 @@ The filter now keeps its own list of all samples that pass the threshold, includ
 
 ## Reproducibility investigation
 
-The four primary Windows runs matched all 26 checked README fields at their published precision. The archive contains 28 runs: the seed-0 filter sweep and robust/combined comparisons, seeds 1 and 2 on the seed-0 checkpoint, and fresh seed-specific pretraining for seeds 1 and 2. Only the fresh-pretraining experiments vary both pipeline stages. Across the five legacy low-loss q=10 pairs, poisoning changed genuine Tor windows labeled normal by -10 to 0, versus +15 to +30 without filtering.
+An automated comparison of the four primary Windows runs matched all 26 checked README fields at their published precision. Representative human checks are recorded in [audit entries 15 and 16](AI_AUDIT.md#log). The archive contains 28 runs: the seed-0 filter sweep and robust/combined comparisons, seeds 1 and 2 on the seed-0 checkpoint, and fresh seed-specific pretraining for seeds 1 and 2. Only the fresh-pretraining experiments vary both pipeline stages. Across the five legacy low-loss q=10 pairs, poisoning changed genuine Tor windows labeled normal by -10 to 0, versus +15 to +30 without filtering.
 
 - Increasing q from 5 to 10 to 20 reduced poison acceptance (7,209, 6,567, 5,526) and increased genuine normal rejection (2.84%, 5.83%, 12.43% in poisoned adaptation). This supports H1 and H2 within the sweep.
-- H3 was partially supported. Filtering increased held-out FAR relative to the unfiltered condition in both the clean and poisoned runs, but FAR did not increase monotonically with q. An intermediate q retained more legitimate traffic than q=20 but accepted more poison. H4 describes that trade-off, and the study has no cost function that identifies a unique optimum.
+- H3 was partially supported. In the seed-0 low-loss sweep, each tested q increased held-out FAR relative to the matching unfiltered run, but FAR did not increase monotonically with q. An intermediate q retained more legitimate traffic than q=20 but accepted more poison. H4 describes that trade-off, and the study has no cost function that identifies a unique optimum.
 
 See the [archive and replay instructions](reproducibility/README.md), [raw-derived results](reproducibility/summary.csv), [paired changes](reproducibility/paired_effects.csv), [researcher-authored hypotheses](reproducibility/hypotheses.md), and [human verification of the legacy benchmark](reproducibility/human_verification.md).
 
