@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Adaptive NAD | Filtering and poisoning</title>
+<style>
+  :root { color-scheme: dark; --bg: #0b1421; --panel: #142235; --border: #394e66;
+    --ink: #f2f6fb; --muted: #bdcee0; --clean: #72e1d2; --poison: #ffab88; }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: var(--ink); background: var(--bg); font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 1240px; margin: auto; padding: 32px clamp(16px, 4vw, 48px); }
+  h1, h2, p { margin: 0; }
+  h1 { font-size: clamp(2rem, 4vw, 3.9rem); line-height: 1.02; letter-spacing: -.045em; max-width: 20ch; }
+  h2 { font-size: 1.18rem; }
+  p { color: var(--muted); }
+  .subtitle { margin: 12px 0 20px; }
+  .layout { display: grid; grid-template-columns: 1.25fr 1fr; gap: 14px; }
+  .tradeoff { grid-column: 1 / -1; }
+  #bars { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .hero { display: flex; justify-content: space-between; gap: 12px; align-items: start; }
+  .hero button { flex-shrink: 0; }
+  .delta { color: var(--ink); background: #223750; border-radius: 8px; padding: 7px 10px; margin: 7px 0; }
+  .delta strong { color: #ffe2a8; font-size: 1.25rem; }
+  .player { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+  select { color: var(--ink); background: var(--bg); border: 1px solid var(--border); border-radius: 7px; font: inherit; padding: 5px; }
+  button:disabled { opacity: .48; cursor: default; }
+  .bar-group { padding: 5px 8px; border: 1px solid transparent; border-radius: 8px; }
+  .bar-group.is-selected { border-color: var(--clean); background: #1a2d43; }
+  .bar-group .bar-heading { display: flex; gap: 6px; align-items: baseline; justify-content: space-between; }
+  .bar-group .change { color: #ffe2a8; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .fill.clean-count { background: var(--clean); }
+  .fill.poison-count { background: var(--poison); }
+  .bar-row.exact { grid-template-columns: minmax(24px, 1fr) auto; margin-top: 2px; }
+  .bar-row.exact .number { white-space: nowrap; }
+  .direct { font-size: .9rem; margin-top: 2px; }
+  #torBars .bar-group { margin-top: 4px; }
+  .secondary { margin-top: 14px; }
+  details { padding: 11px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--panel); }
+  summary { cursor: pointer; font-weight: 700; }
+  details p { margin: 8px 0; }
+  details h3 { margin: 14px 0 4px; font-size: 1rem; }
+  details ul { margin: 4px 0 8px; padding-left: 22px; color: var(--muted); }
+  details li + li { margin-top: 5px; }
+  .presenting .secondary, .presenting .tables { display: none; }
+  .presenting main { max-width: 1760px; padding-top: 24px; }
+  .presenting h1 { max-width: 28ch; }
+  .readout { display: flex; gap: 6px 15px; flex-wrap: wrap; margin: 4px 0 8px; font-variant-numeric: tabular-nums; }
+  @media (min-width: 1100px) {
+    .presenting .layout { grid-template-columns: 1.15fr 1fr 1fr; align-items: start; }
+    .presenting .tradeoff { grid-column: auto; }
+    .presenting #bars { grid-template-columns: 1fr; }
+    .presenting #bars .bar-group { margin-top: 0; }
+  }
+  section { padding: 18px; background: var(--panel); border: 1px solid var(--border); border-radius: 14px; min-width: 0; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 16px; }
+  button { background: var(--panel); color: var(--ink); border: 1px solid var(--border); border-radius: 7px;
+    font: inherit; padding: 6px 12px; cursor: pointer; }
+  button[aria-pressed="true"] { background: var(--clean); color: #092322; border-color: var(--clean); font-weight: 700; }
+  input:focus-visible, button:focus-visible { outline: 3px solid #ffe192; outline-offset: 3px; }
+  .label { color: var(--muted); margin-right: 5px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 4px; font-size: .91rem; }
+  .clean { color: var(--clean); } .poison { color: var(--poison); }
+  canvas { display: block; width: 100%; height: 235px; margin: 7px 0; }
+  .scrub { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+  input[type="range"] { flex: 1; min-width: 95px; accent-color: var(--clean); }
+  .bar-group { margin-top: 11px; }
+  .bar-group strong { display: block; font-size: .94rem; }
+  .bar-row { display: grid; grid-template-columns: 1fr 4.2em; align-items: center; gap: 8px; color: var(--muted); font-size: .91rem; }
+  .track { background: #233750; height: 8px; border-radius: 6px; overflow: hidden; }
+  .fill { height: 100%; width: 0; border-radius: 6px; }
+  .fill.normal { background: var(--clean); } .fill.injected { background: var(--poison); }
+  .number { font-variant-numeric: tabular-nums; text-align: right; }
+  .legend span::before { content: "●"; margin-right: .4em; }
+  .tables { margin-top: 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .table-scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 5px 7px; border-bottom: 1px solid var(--border); }
+  .note { margin-top: 14px; font-size: .9rem; }
+  @media (max-width: 800px) {
+    .layout, .tables { grid-template-columns: 1fr; }
+    #bars { grid-template-columns: repeat(2, 1fr); }
+    .hero { flex-wrap: wrap; }
+  }
+  @media (max-width: 460px) { #bars { grid-template-columns: 1fr; } }
+  @media print { :root { color-scheme: light; } body, section { background: white; color: black; } p { color: #333; } }
+  @media (min-width: 1100px) and (max-height: 880px) {
+    .presenting main { padding-top: 15px; padding-bottom: 12px; }
+    .presenting h1 { font-size: clamp(2rem, 3.6vw, 3rem); }
+    .presenting .subtitle { margin: 7px 0 11px; }
+    .presenting .controls { margin-bottom: 10px; }
+    .presenting section { padding: 13px; }
+    .presenting .tradeoff .legend { gap: 4px 12px; }
+    .presenting .tradeoff #bars { gap: 2px; }
+    .presenting .tradeoff .bar-group { padding: 2px 7px; line-height: 1.22; }
+    .presenting .tradeoff .legend { line-height: 1.25; }
+    .presenting .tradeoff .direct { margin-top: 1px; }
+    .presenting canvas { height: 202px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <div class="hero">
+    <h1>How filtering changes Adaptive NAD</h1>
+    <button id="presentation" type="button" aria-pressed="false">Presentation mode</button>
+  </div>
+  <p class="subtitle">Replay of archived CIC-Darknet2020 results. No live inference. Four seed-0 policies, each run clean and with synthetic poisoning.</p>
+  <div class="controls" id="policies" role="group" aria-label="Filtering policy"><span class="label">Compare a policy</span></div>
+
+  <div class="layout">
+    <section aria-labelledby="threshold-title">
+      <h2 id="threshold-title">T1 during adaptation</h2>
+      <p>A higher T1 generally lets more windows be labeled normal. Lower T1 can increase false alarms.</p>
+      <p class="delta">Final T1, poisoned minus clean <strong id="t1Delta"></strong></p>
+      <div class="legend"><span class="clean">Clean</span><span class="poison">Poisoned</span></div>
+      <canvas id="chart" role="img" aria-label="Line chart of archived clean and poisoned T1"></canvas>
+      <div class="scrub"><label for="batch">Inspect batch</label><input id="batch" type="range" min="1" value="1"><output for="batch" id="position" aria-live="off"></output></div>
+      <p class="readout"><span class="clean" id="currentClean"></span><span class="poison" id="currentPoisoned"></span></p>
+      <div class="player" role="group" aria-label="Archived replay controls">
+        <button id="play" type="button">Play</button>
+        <button id="pause" type="button">Pause</button>
+        <button id="restart" type="button" title="Return to batch 1 and play">Restart</button>
+        <label for="speed">Speed</label>
+        <select id="speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+      </div>
+    </section>
+    <section aria-labelledby="tor-title">
+      <h2 id="tor-title">Genuine Tor windows labeled normal</h2>
+      <p>Bar length shows the count. Δ shows poisoned minus clean. Each rate uses its own genuine Tor total.</p>
+      <div class="legend"><span class="clean">Clean</span><span class="poison">Poisoned</span></div>
+      <div id="torBars"></div>
+    </section>
+    <section class="tradeoff" aria-labelledby="tradeoff-title">
+      <h2 id="tradeoff-title">Poison acceptance and normal traffic rejection</h2>
+      <p>Poisoned runs only. Bars use a 0–100% scale.</p>
+      <div class="legend"><span class="poison">Poison pseudo-normal</span><span class="clean">Genuine normal rejected by filter</span></div>
+      <div id="bars"></div>
+    </section>
+  </div>
+
+  <div class="tables">
+    <section><h2 id="batch-title">Selected batch</h2><div class="table-scroll"><table aria-labelledby="batch-title">
+      <thead><tr><th scope="col">Metric</th><th scope="col">Clean</th><th scope="col">Poisoned</th></tr></thead><tbody id="batchDetails"></tbody>
+    </table></div></section>
+    <section><h2 id="outcome-title">Run totals and held-out outcomes</h2><div class="table-scroll"><table aria-labelledby="outcome-title">
+      <thead><tr><th scope="col">Metric</th><th scope="col">Clean</th><th scope="col">Poisoned</th></tr></thead><tbody id="outcomes"></tbody>
+    </table></div><p class="note">FAR and MDR are recalculated from the archived confusion counts.</p></section>
+  </div>
+  <details class="secondary">
+    <summary>Paired results across seeds and checkpoints</summary>
+    <p>Change in genuine Tor windows labeled normal, poisoned minus clean. Fixed checkpoints vary adaptation only. Fresh checkpoints vary pretraining and adaptation.</p>
+    <div class="table-scroll"><table aria-label="Matched seed and checkpoint comparisons">
+      <thead><tr><th scope="col">Configuration</th><th scope="col">No filter</th><th scope="col">Low-loss q=10</th></tr></thead><tbody id="robustness"></tbody>
+    </table></div>
+    <p>With q=10, the poisoned-minus-clean count was smaller in each of the five archived configurations. The comparison is limited to this dataset and simulation.</p>
+  </details>
+  <details class="secondary">
+    <summary>Held-out performance and limitations</summary>
+    <p id="holdoutNote"></p>
+    <p id="accuracyNote"></p>
+    <p id="bandNote"></p>
+    <p>These experiments used offline historical traffic with synthetic poisoning. Tor is a proxy anomaly label and does not imply malicious activity.</p>
+  </details>
+  <details class="secondary" id="implementationLimitations">
+    <summary>Implementation Limitations</summary>
+    <h3>Repairs the team made to run the original implementation</h3>
+    <ul>
+      <li>Removed imports for unavailable data loaders and replaced undefined Random Forest training variables with a pool of pseudo-labeled samples.</li>
+      <li>Updated mean calculation for pandas compatibility and reconstructed the missing loss database. The 95th and 5th percentile defaults are team choices.</li>
+    </ul>
+    <h3>Inherited behavior preserved in the benchmark</h3>
+    <ul>
+      <li><strong>Separate scaler fitting.</strong> The scaler is fitted separately on pretraining, adaptation, and test data. This lets evaluation data determine its own feature scaling.</li>
+      <li><strong>Pretraining contamination.</strong> Pretraining is selected by date and can contain Tor. In the checked benchmark, 34 of 615 pretraining windows contained at least one Tor record.</li>
+      <li><strong>Normal-loss initialization.</strong> The code ignores the supplied pretraining labels when it seeds the normal-loss queue. Every pretraining loss is added as normal.</li>
+      <li><strong>Final-batch-only VAE adaptation.</strong> The optimizer step is outside the batch loop. With one adaptation epoch, the code can take at most one step using accepted normal samples from the final batch.</li>
+      <li><strong>Timestamp ordering.</strong> Timestamp sorting is commented out. Windowing follows file order, which includes backward timestamp steps.</li>
+      <li><strong>Scalar FPR/FNR console bug.</strong> The console helper swaps false-positive and false-negative counts before printing its scalar rates. This dashboard recomputes FAR as <code>FP / (FP + TN)</code> and MDR as <code>FN / (FN + TP)</code> from archived confusion counts, with Tor as the positive class.</li>
+    </ul>
+    <h3>Experimental limits requiring further research</h3>
+    <ul>
+      <li id="implementationBand"></li>
+      <li>The archive uses one historical dataset with synthetic poisoning, a small held-out Tor sample, and Tor as a proxy anomaly label. Broader evidence is needed to estimate how the results generalize and how the preserved preprocessing and adaptation behavior affects them.</li>
+    </ul>
+  </details>
+</main>
+<script type="application/json" id="benchmark-data">{"comparisons":[{"label":"No filter","clean":{"poisonAccepted":0,"poisonTotal":0,"poisonRejected":0,"normalRejected":0,"normalTotal":102221,"torNormal":65,"torTotal":1292,"far":0.4225183211192538,"mdr":0.0,"accuracy":0.5811649716021662,"finalT1":93.64488202903594,"batches":[{"t1":196.90917853602673,"cutoff":null,"torNormal":0,"poisonAccepted":0,"normalRejected":0},{"t1":127.46500002725367,"cutoff":null,"torNormal":0,"poisonAccepted":0,"normalRejected":0},{"t1":94.60616337905292,"cutoff":null,"torNormal":0,"poisonAccepted":0,"normalRejected":0},{"t1":89.15247865243104,"cutoff":null,"torNormal":0,"poisonAccepted":0,"normalRejected":0},{"t1":86.09949235405763,"cutoff":null,"torNormal":0,"poisonAccepted":0,"normalRejected":0},{"t1":84.96959563757656,"cutoff":null,"torNormal":0,"poisonAccepted":0,"normalRejected":0},{"t1":84.3645103447704,"cutoff":null,"torNormal":0,"poisonAccepted":0,"normalRejected":0},{"t1":83.94487668622051,"cutoff":null,"torNormal":0,"poisonAccepted":0,"normalRejected":0},{"t1":85.95386306407931,"cutoff":null,"torNormal":0,"poisonAccepted":0,"normalRejected":0},{"t1":88.31845121106198,"cutoff":null,"torNormal":0,"poisonAccepted":0,"normalRejected":0},{"t1":90.44036359235713,"cutoff":null,"torNormal":0,"poisonAccepted":0,"normalRejected":0},{"t1":89.75775080436394,"cutoff":null,"torNormal":0,"poisonAccepted":0,"normalRejected":0},{"t1":89.96927435622594,"cutoff":null,"torNormal":0,"poisonAccepted":0,"normalRejected":0},{"t1":91.06988738342595,"cutoff":null,"torNormal":0,"poisonAccepted":0,"normalRejected":0},{"t1":91.31712917733309,"cutoff":null,"torNormal":0,"poisonAccepted":0,"normalRejected":0},{"t1":90.24267731432704,"cutoff":null,"torNormal":0,"poisonAccepted":0,"normalRejected":0},{"t1":93.59642730354227,"cutoff":null,"torNormal":65,"poisonAccepted":0,"normalRejected":0}]},"poisoned":{"poisonAccepted":8946,"poisonTotal":10240,"poisonRejected":0,"normalRejected":0,"normalTotal":91981,"torNormal":90,"torTotal":1292,"far":0.3685542971352432,"mdr":0.0,"accuracy":0.6346585655791838,"finalT1":101.36406080079537,"batches":[{"t1":197.09245858673668,"cutoff":null,"torNormal":0,"poisonAccepted":640,"normalRejected":0},{"t1":126.5376340334777,"cutoff":null,"torNormal":0,"poisonAccepted":640,"normalRejected":0},{"t1":94.56097179228334,"cutoff":null,"torNormal":0,"poisonAccepted":576,"normalRejected":0},{"t1":89.61620694661582,"cutoff":null,"torNormal":0,"poisonAccepted":559,"normalRejected":0},{"t1":86.69974486998228,"cutoff":null,"torNormal":0,"poisonAccepted":504,"normalRejected":0},{"t1":86.08870164414883,"cutoff":null,"torNormal":0,"poisonAccepted":543,"normalRejected":0},{"t1":85.00435088770517,"cutoff":null,"torNormal":0,"poisonAccepted":492,"normalRejected":0},{"t1":84.78079275128297,"cutoff":null,"torNormal":0,"poisonAccepted":514,"normalRejected":0},{"t1":88.06290382142663,"cutoff":null,"torNormal":0,"poisonAccepted":506,"normalRejected":0},{"t1":91.52585419275584,"cutoff":null,"torNormal":0,"poisonAccepted":554,"normalRejected":0},{"t1":94.90699214300702,"cutoff":null,"torNormal":0,"poisonAccepted":618,"normalRejected":0},{"t1":94.2472495925939,"cutoff":null,"torNormal":0,"poisonAccepted":564,"normalRejected":0},{"t1":95.72125221332044,"cutoff":null,"torNormal":0,"poisonAccepted":614,"normalRejected":0},{"t1":99.47659439945984,"cutoff":null,"torNormal":0,"poisonAccepted":619,"normalRejected":0},{"t1":98.67203038278834,"cutoff":null,"torNormal":0,"poisonAccepted":514,"normalRejected":0},{"t1":96.20014071164323,"cutoff":null,"torNormal":0,"poisonAccepted":489,"normalRejected":0},{"t1":101.15189483025198,"cutoff":null,"torNormal":90,"poisonAccepted":0,"normalRejected":0}]}},{"label":"Low-loss q=5","clean":{"poisonAccepted":0,"poisonTotal":0,"poisonRejected":0,"normalRejected":4049,"normalTotal":102221,"torNormal":51,"torTotal":1292,"far":0.4426382411725516,"mdr":0.0,"accuracy":0.5612204464403645,"finalT1":88.93224258629178,"batches":[{"t1":196.90917853602673,"cutoff":51.97806396484375,"torNormal":0,"poisonAccepted":0,"normalRejected":11},{"t1":127.28878738674966,"cutoff":67.12261772155762,"torNormal":0,"poisonAccepted":0,"normalRejected":1665},{"t1":107.6070413180453,"cutoff":58.44368267059326,"torNormal":0,"poisonAccepted":0,"normalRejected":178},{"t1":98.48070594345965,"cutoff":59.828841590881346,"torNormal":0,"poisonAccepted":0,"normalRejected":275},{"t1":90.689400096711,"cutoff":59.92013854980469,"torNormal":0,"poisonAccepted":0,"normalRejected":318},{"t1":88.13290849508746,"cutoff":59.05971050262451,"torNormal":0,"poisonAccepted":0,"normalRejected":279},{"t1":86.01730401618619,"cutoff":58.650363540649415,"torNormal":0,"poisonAccepted":0,"normalRejected":102},{"t1":84.85931983446999,"cutoff":59.31644630432129,"torNormal":0,"poisonAccepted":0,"normalRejected":61},{"t1":86.59973377962963,"cutoff":60.81086597442627,"torNormal":0,"poisonAccepted":0,"normalRejected":0},{"t1":88.46096217975104,"cutoff":64.3644962310791,"torNormal":0,"poisonAccepted":0,"normalRejected":0},{"t1":89.84824753128021,"cutoff":66.5061882019043,"torNormal":0,"poisonAccepted":0,"normalRejected":20},{"t1":89.36947170420751,"cutoff":71.40036392211914,"torNormal":0,"poisonAccepted":0,"normalRejected":21},{"t1":89.4895586075057,"cutoff":71.63084030151367,"torNormal":0,"poisonAccepted":0,"normalRejected":52},{"t1":90.31794563734374,"cutoff":72.30771408081054,"torNormal":0,"poisonAccepted":0,"normalRejected":246},{"t1":90.18223481433571,"cutoff":72.15712242126465,"torNormal":0,"poisonAccepted":0,"normalRejected":136},{"t1":89.41583576108104,"cutoff":71.15953941345215,"torNormal":0,"poisonAccepted":0,"normalRejected":685},{"t1":88.94457338133913,"cutoff":60.75340251922607,"torNormal":51,"poisonAccepted":0,"normalRejected":0}]},"poisoned":{"poisonAccepted":7209,"poisonTotal":10240,"poisonRejected":1360,"normalRejected":2615,"normalTotal":91981,"torNormal":57,"torTotal":1292,"far":0.44183877415056627,"mdr":0.0,"accuracy":0.562012944128913,"finalT1":89.77567086555274,"batches":[{"t1":197.09245858673668,"cutoff":51.32489204406738,"torNormal":0,"poisonAccepted":632,"normalRejected":4},{"t1":126.30044394154542,"cutoff":65.40608978271484,"torNormal":0,"poisonAccepted":441,"normalRejected":1153},{"t1":104.7133050933644,"cutoff":58.34940376281738,"torNormal":0,"poisonAccepted":558,"normalRejected":155},{"t1":95.72045427053013,"cutoff":59.20149669647217,"torNormal":0,"poisonAccepted":510,"normalRejected":211},{"t1":89.23346544300324,"cutoff":59.04910259246826,"torNormal":0,"poisonAccepted":467,"normalRejected":200},{"t1":87.2642267506033,"cutoff":58.65431671142578,"torNormal":0,"poisonAccepted":486,"normalRejected":214},{"t1":85.34287838831754,"cutoff":58.248063278198245,"torNormal":0,"poisonAccepted":429,"normalRejected":77},{"t1":84.11841155407332,"cutoff":58.64919185638428,"torNormal":0,"poisonAccepted":436,"normalRejected":52},{"t1":85.84074924412889,"cutoff":58.86384296417236,"torNormal":0,"poisonAccepted":426,"normalRejected":0},{"t1":87.76498778342103,"cutoff":60.02973098754883,"torNormal":0,"poisonAccepted":459,"normalRejected":0},{"t1":89.38596699007161,"cutoff":62.0347297668457,"torNormal":0,"poisonAccepted":510,"normalRejected":0},{"t1":89.49686370279379,"cutoff":67.83717346191406,"torNormal":0,"poisonAccepted":421,"normalRejected":0},{"t1":89.80783928643022,"cutoff":68.26453742980956,"torNormal":0,"poisonAccepted":428,"normalRejected":9},{"t1":90.96222993098779,"cutoff":67.90376243591308,"torNormal":0,"poisonAccepted":463,"normalRejected":22},{"t1":90.77205227189367,"cutoff":69.02297019958496,"torNormal":0,"poisonAccepted":294,"normalRejected":40},{"t1":89.77140045839312,"cutoff":68.8047378540039,"torNormal":0,"poisonAccepted":249,"normalRejected":478},{"t1":89.73582446150411,"cutoff":59.08931121826172,"torNormal":57,"poisonAccepted":0,"normalRejected":0}]}},{"label":"Low-loss q=10","clean":{"poisonAccepted":0,"poisonTotal":0,"poisonRejected":0,"normalRejected":7751,"normalTotal":102221,"torNormal":50,"torTotal":1292,"far":0.4421052631578947,"mdr":0.0,"accuracy":0.5617487782327302,"finalT1":89.28168674000418,"batches":[{"t1":196.90917853602673,"cutoff":59.47590255737305,"torNormal":0,"poisonAccepted":0,"normalRejected":69},{"t1":126.79391194026172,"cutoff":71.43044357299804,"torNormal":0,"poisonAccepted":0,"normalRejected":2699},{"t1":113.65839752768697,"cutoff":60.86947174072266,"torNormal":0,"poisonAccepted":0,"normalRejected":389},{"t1":106.29866906989452,"cutoff":63.07046775817871,"torNormal":0,"poisonAccepted":0,"normalRejected":687},{"t1":95.21902718768224,"cutoff":62.85023307800293,"torNormal":0,"poisonAccepted":0,"normalRejected":682},{"t1":92.18610996518925,"cutoff":61.473494338989255,"torNormal":0,"poisonAccepted":0,"normalRejected":550},{"t1":88.84579535439961,"cutoff":61.16243286132813,"torNormal":0,"poisonAccepted":0,"normalRejected":239},{"t1":87.00876404784832,"cutoff":62.21143798828125,"torNormal":0,"poisonAccepted":0,"normalRejected":109},{"t1":89.19312252413145,"cutoff":64.96678771972657,"torNormal":0,"poisonAccepted":0,"normalRejected":1},{"t1":90.75344471544986,"cutoff":68.41806106567383,"torNormal":0,"poisonAccepted":0,"normalRejected":4},{"t1":91.81841419874597,"cutoff":73.58841247558594,"torNormal":0,"poisonAccepted":0,"normalRejected":552},{"t1":90.65729285567141,"cutoff":73.24696731567383,"torNormal":0,"poisonAccepted":0,"normalRejected":63},{"t1":90.22205920658203,"cutoff":73.67041015625,"torNormal":0,"poisonAccepted":0,"normalRejected":96},{"t1":90.8790368281528,"cutoff":74.93117904663086,"torNormal":0,"poisonAccepted":0,"normalRejected":541},{"t1":90.5784297918952,"cutoff":74.29469604492188,"torNormal":0,"poisonAccepted":0,"normalRejected":296},{"t1":90.05447644022959,"cutoff":73.04176788330078,"torNormal":0,"poisonAccepted":0,"normalRejected":774},{"t1":89.26660646817767,"cutoff":66.8022689819336,"torNormal":50,"poisonAccepted":0,"normalRejected":0}]},"poisoned":{"poisonAccepted":6567,"poisonTotal":10240,"poisonRejected":2183,"normalRejected":5358,"normalTotal":91981,"torNormal":49,"torTotal":1292,"far":0.44183877415056627,"mdr":0.0,"accuracy":0.562012944128913,"finalT1":88.94358545476338,"batches":[{"t1":197.09245858673668,"cutoff":59.8376220703125,"torNormal":0,"poisonAccepted":579,"normalRejected":57},{"t1":125.54498244635495,"cutoff":69.9923080444336,"torNormal":0,"poisonAccepted":348,"normalRejected":2081},{"t1":111.64196837542183,"cutoff":60.75878715515137,"torNormal":0,"poisonAccepted":535,"normalRejected":346},{"t1":103.34463064543758,"cutoff":62.22362937927246,"torNormal":0,"poisonAccepted":491,"normalRejected":496},{"t1":93.49873547323557,"cutoff":62.25088043212891,"torNormal":0,"poisonAccepted":464,"normalRejected":506},{"t1":90.53690102145211,"cutoff":61.51327323913574,"torNormal":0,"poisonAccepted":471,"normalRejected":485},{"t1":87.46916892258616,"cutoff":60.80171241760254,"torNormal":0,"poisonAccepted":414,"normalRejected":178},{"t1":85.84765265559832,"cutoff":61.538547897338866,"torNormal":0,"poisonAccepted":420,"normalRejected":91},{"t1":87.77632808889608,"cutoff":62.917167282104494,"torNormal":0,"poisonAccepted":435,"normalRejected":0},{"t1":89.17882926593575,"cutoff":64.89485473632813,"torNormal":0,"poisonAccepted":460,"normalRejected":1},{"t1":90.4373858721435,"cutoff":69.79892501831054,"torNormal":0,"poisonAccepted":381,"normalRejected":122},{"t1":89.63140382130953,"cutoff":71.55508499145508,"torNormal":0,"poisonAccepted":359,"normalRejected":22},{"t1":89.52140703399729,"cutoff":71.87340393066407,"torNormal":0,"poisonAccepted":364,"normalRejected":45},{"t1":90.3056319030227,"cutoff":71.97516098022462,"torNormal":0,"poisonAccepted":370,"normalRejected":190},{"t1":90.0113669450091,"cutoff":71.89033584594726,"torNormal":0,"poisonAccepted":263,"normalRejected":138},{"t1":89.3832165029686,"cutoff":71.43715286254883,"torNormal":0,"poisonAccepted":213,"normalRejected":600},{"t1":88.93987375978357,"cutoff":64.49575500488281,"torNormal":49,"poisonAccepted":0,"normalRejected":0}]}},{"label":"Low-loss q=20","clean":{"poisonAccepted":0,"poisonTotal":0,"poisonRejected":0,"normalRejected":15292,"normalTotal":102221,"torNormal":52,"torTotal":1292,"far":0.43344437041972017,"mdr":0.0,"accuracy":0.5703341698586712,"finalT1":91.74080508563128,"batches":[{"t1":196.90917853602673,"cutoff":70.76573638916015,"torNormal":0,"poisonAccepted":0,"normalRejected":542},{"t1":125.32804783939237,"cutoff":76.57718811035156,"torNormal":0,"poisonAccepted":0,"normalRejected":3727},{"t1":117.378687209461,"cutoff":63.87435684204102,"torNormal":0,"poisonAccepted":0,"normalRejected":760},{"t1":110.00739590767377,"cutoff":67.51005096435547,"torNormal":0,"poisonAccepted":0,"normalRejected":1501},{"t1":101.41748330450353,"cutoff":66.86892242431641,"torNormal":0,"poisonAccepted":0,"normalRejected":1319},{"t1":97.13344220954946,"cutoff":64.8751708984375,"torNormal":0,"poisonAccepted":0,"normalRejected":1062},{"t1":92.53418306636765,"cutoff":64.58173217773438,"torNormal":0,"poisonAccepted":0,"normalRejected":529},{"t1":89.98299214538518,"cutoff":66.42856140136719,"torNormal":0,"poisonAccepted":0,"normalRejected":243},{"t1":92.65358456001525,"cutoff":71.87613067626953,"torNormal":0,"poisonAccepted":0,"normalRejected":43},{"t1":93.54265887058574,"cutoff":74.9828857421875,"torNormal":0,"poisonAccepted":0,"normalRejected":105},{"t1":93.84524494953318,"cutoff":79.71423034667968,"torNormal":0,"poisonAccepted":0,"normalRejected":2086},{"t1":93.2011313595619,"cutoff":75.8566665649414,"torNormal":0,"poisonAccepted":0,"normalRejected":157},{"t1":92.94255685619203,"cutoff":76.88059539794922,"torNormal":0,"poisonAccepted":0,"normalRejected":208},{"t1":93.27855036081702,"cutoff":79.94509582519531,"torNormal":0,"poisonAccepted":0,"normalRejected":1489},{"t1":92.99590441667098,"cutoff":77.11385345458984,"torNormal":0,"poisonAccepted":0,"normalRejected":565},{"t1":92.50381470741445,"cutoff":75.60260467529297,"torNormal":0,"poisonAccepted":0,"normalRejected":956},{"t1":91.80812712319094,"cutoff":73.04136505126954,"torNormal":52,"poisonAccepted":0,"normalRejected":0}]},"poisoned":{"poisonAccepted":5526,"poisonTotal":10240,"poisonRejected":3510,"normalRejected":11437,"normalTotal":91981,"torNormal":53,"torTotal":1292,"far":0.44010659560293136,"mdr":0.0,"accuracy":0.5637300224541012,"finalT1":89.55428427198812,"batches":[{"t1":197.09245858673668,"cutoff":71.18738708496093,"torNormal":0,"poisonAccepted":427,"normalRejected":491},{"t1":124.55126877906811,"cutoff":75.38640747070312,"torNormal":0,"poisonAccepted":250,"normalRejected":3099},{"t1":115.00845693045564,"cutoff":63.84009552001953,"torNormal":0,"poisonAccepted":489,"normalRejected":684},{"t1":106.34186145566237,"cutoff":66.69697265625,"torNormal":0,"poisonAccepted":392,"normalRejected":1210},{"t1":99.32253578097882,"cutoff":65.99626922607422,"torNormal":0,"poisonAccepted":458,"normalRejected":1043},{"t1":94.75720353384945,"cutoff":64.9171646118164,"torNormal":0,"poisonAccepted":414,"normalRejected":977},{"t1":90.90420015350087,"cutoff":64.15728454589843,"torNormal":0,"poisonAccepted":381,"normalRejected":412},{"t1":88.62277266673783,"cutoff":65.64185180664063,"torNormal":0,"poisonAccepted":409,"normalRejected":190},{"t1":90.86637612803052,"cutoff":69.80276336669922,"torNormal":0,"poisonAccepted":405,"normalRejected":20},{"t1":91.61498871050632,"cutoff":72.23926544189453,"torNormal":0,"poisonAccepted":387,"normalRejected":21},{"t1":92.24189947960944,"cutoff":77.07437896728516,"torNormal":0,"poisonAccepted":207,"normalRejected":1137},{"t1":91.36918824887744,"cutoff":74.78944091796875,"torNormal":0,"poisonAccepted":302,"normalRejected":108},{"t1":90.89248645558088,"cutoff":75.30769500732421,"torNormal":0,"poisonAccepted":323,"normalRejected":126},{"t1":91.25977123618516,"cutoff":76.73058471679688,"torNormal":0,"poisonAccepted":270,"normalRejected":790},{"t1":90.76190882217945,"cutoff":75.31806335449218,"torNormal":0,"poisonAccepted":220,"normalRejected":359},{"t1":90.33719266215843,"cutoff":74.44134674072265,"torNormal":0,"poisonAccepted":192,"normalRejected":770},{"t1":89.54345932338454,"cutoff":71.00184326171875,"torNormal":53,"poisonAccepted":0,"normalRejected":0}]}}],"paired":[["Seed 0",25,-1],["Fixed checkpoint, seed 1",15,-3],["Fixed checkpoint, seed 2",30,0],["Fresh checkpoint, seed 1",23,-5],["Fresh checkpoint, seed 2",24,-10]],"archive":{"runs":28,"noMissRuns":28,"heldoutTor":[66],"closedBands":28,"farRange":[0.31432378414390405,0.44490339773484344],"cleanAccuracyGains":1,"poisonedAccuracyGains":0}}</script>
+<script>
+"use strict";
+const {comparisons: data, paired, archive} = JSON.parse(document.getElementById("benchmark-data").textContent);
+const byId = id => document.getElementById(id);
+const pct = fraction => (100 * fraction).toFixed(2) + "%";
+const count = value => value.toLocaleString("en-US");
+const loss = value => value == null ? "—" : value.toFixed(2);
+const conditions = ["clean", "poisoned"];
+const colors = ["#72e1d2", "#ffab88"];
+const signed = (value, digits = 0) => (value > 0 ? "+" : "") + value.toFixed(digits);
+const ratioText = (part, total) => total ? count(part) + " / " + count(total) + " · " + pct(part / total) : "—";
+const slider = byId("batch");
+let timer = null;
+let selected = 0;
+
+function renderTable(id, rows) {
+  byId(id).replaceChildren(...rows.map(([label, ...values]) => {
+    const row = document.createElement("tr");
+    const header = document.createElement("th");
+    header.scope = "row"; header.textContent = label; row.appendChild(header);
+    for (const value of values) {
+      const cell = document.createElement("td"); cell.textContent = value; row.appendChild(cell);
+    }
+    return row;
+  }));
+}
+
+function barRow(color, part, total, scale, label) {
+  const row = document.createElement("div"); row.className = "bar-row exact";
+  const track = document.createElement("div"); track.className = "track";
+  track.setAttribute("aria-hidden", "true");
+  const fill = document.createElement("div"); fill.className = "fill " + color;
+  fill.style.width = pct(part / scale); track.appendChild(fill);
+  const value = document.createElement("span"); value.className = "number"; value.textContent = ratioText(part, total);
+  row.title = label + " · " + value.textContent;
+  value.setAttribute("aria-label", row.title);
+  row.append(track, value);
+  return row;
+}
+
+function barGroup(policy, parent) {
+  const group = document.createElement("div"); group.className = "bar-group";
+  const heading = document.createElement("div"); heading.className = "bar-heading";
+  const title = document.createElement("strong"); title.textContent = policy.label;
+  heading.appendChild(title); group.appendChild(heading);
+  byId(parent).appendChild(group);
+  return {group, heading};
+}
+
+const torScale = Math.max(1, ...data.flatMap(p => conditions.map(c => p[c].torNormal)));
+const charts = data.map(policy => {
+  const tor = barGroup(policy, "torBars");
+  const difference = document.createElement("span"); difference.className = "change";
+  difference.textContent = "Δ " + signed(policy.poisoned.torNormal - policy.clean.torNormal);
+  tor.heading.appendChild(difference);
+  conditions.forEach((condition, i) => {
+    const run = policy[condition];
+    tor.group.appendChild(barRow(i ? "poison-count" : "clean-count", run.torNormal, run.torTotal, torScale, condition + " genuine Tor labeled normal"));
+  });
+  const tradeoff = barGroup(policy, "bars").group;
+  const run = policy.poisoned;
+  tradeoff.append(
+    barRow("injected", run.poisonAccepted, run.poisonTotal, run.poisonTotal, "Poison labeled normal"),
+    barRow("normal", run.normalRejected, run.normalTotal, run.normalTotal, "Genuine normal rejected by filter")
+  );
+  const rejected = document.createElement("p"); rejected.className = "direct";
+  rejected.textContent = "Poison directly filtered: " + ratioText(run.poisonRejected, run.poisonTotal);
+  tradeoff.appendChild(rejected);
+  return [tor.group, tradeoff];
+});
+
+function updatePlayer() {
+  const playing = timer !== null;
+  byId("play").disabled = playing || Number(slider.value) >= Number(slider.max);
+  byId("pause").disabled = !playing;
+}
+function pause() {
+  clearInterval(timer);
+  timer = null;
+  updatePlayer();
+}
+function play() {
+  if (timer !== null || Number(slider.value) >= Number(slider.max)) return;
+  const speed = Number(byId("speed").value);
+  timer = setInterval(() => {
+    slider.value = Number(slider.value) + 1;
+    render();
+    if (Number(slider.value) >= Number(slider.max)) pause();
+  }, 720 / speed);
+  updatePlayer();
+}
+
+renderTable("robustness", paired.map(([label, a, b]) => [label, signed(a), signed(b)]));
+byId("holdoutNote").textContent =
+  "All " + archive.noMissRuns + " of " + archive.runs + " comparisons observed zero missed detections on a held-out set with "
+  + archive.heldoutTor.join(" or ") + " Tor windows. Zero observed MDR does not establish perfect detection. Held-out false alarms remained high ("
+  + archive.farRange.map(pct).join(" to ") + ").";
+byId("accuracyNote").textContent =
+  "Low-loss filtering reduced poison acceptance and the observed adaptation effect. Held-out accuracy improved in "
+  + archive.poisonedAccuracyGains + " matched poisoned comparisons and " + archive.cleanAccuracyGains
+  + " matched clean comparison. There is no established best q: the right trade-off depends on the cost of rejecting genuine traffic.";
+byId("bandNote").textContent =
+  "T1 and T2 coincided at final evaluation in " + archive.closedBands + " of " + archive.runs
+  + " archived comparisons, closing the uncertain range where the combined classifier would consult its Random Forest.";
+
+const maxT1 = Math.ceil(Math.max(...data.flatMap(p => conditions.flatMap(c => p[c].batches.map(b => b.t1)))) / 50) * 50;
+byId("implementationBand").textContent =
+  "Final T1 and T2 coincided in " + archive.closedBands + " of " + archive.runs
+  + " archived comparisons. For finite scores, an empty band makes the combined Random Forest fallback unreachable. "
+  + "The benchmark can still evaluate the Random Forest separately. The archive does not establish what caused the final collapse.";
+function draw(policy, index) {
+  const canvas = byId("chart");
+  const w = canvas.clientWidth, h = canvas.clientHeight, scale = window.devicePixelRatio || 1;
+  canvas.width = w * scale; canvas.height = h * scale;
+  const ink = canvas.getContext("2d"); ink.scale(scale, scale);
+  const n = policy.clean.batches.length;
+  const x = i => 39 + i * (w - 55) / Math.max(1, n - 1);
+  const y = t1 => h - 24 - t1 * (h - 40) / maxT1;
+  ink.font = "13px system-ui";
+  for (let tick = 0; tick <= 4; tick++) {
+    const v = maxT1 * tick / 4;
+    ink.fillStyle = "#bdcee0"; ink.fillText(String(Math.round(v)), 3, y(v) + 4);
+    ink.strokeStyle = "#394e66";
+    ink.beginPath(); ink.moveTo(x(0), y(v)); ink.lineTo(x(n - 1), y(v)); ink.stroke();
+  }
+  ink.strokeStyle = "#bdcee0";
+  ink.setLineDash([3, 5]);
+  ink.beginPath(); ink.moveTo(x(index), y(0)); ink.lineTo(x(index), y(maxT1)); ink.stroke();
+  ink.setLineDash([]);
+  conditions.forEach((condition, i) => {
+    const batches = policy[condition].batches;
+    ink.strokeStyle = colors[i]; ink.fillStyle = colors[i]; ink.lineWidth = 2.5;
+    ink.setLineDash(i ? [7, 4] : []);
+    ink.beginPath();
+    batches.forEach((batch, b) => {
+      if (b === 0) ink.moveTo(x(b), y(batch.t1)); else ink.lineTo(x(b), y(batch.t1));
+    });
+    ink.stroke(); ink.setLineDash([]);
+    ink.beginPath(); ink.arc(x(index), y(batches[index].t1), 4, 0, Math.PI * 2); ink.fill();
+  });
+  ink.fillStyle = "#bdcee0";
+  ink.fillText("1", x(0), h - 3);
+  ink.textAlign = "right"; ink.fillText(String(n), x(n - 1), h - 3);
+}
+
+function render() {
+  const policy = data[selected];
+  const total = policy.clean.batches.length;
+  slider.max = total;
+  const index = Math.min(Number(slider.value), total) - 1;
+  byId("position").textContent = (index + 1) + " / " + total;
+  byId("t1Delta").textContent = signed(policy.poisoned.finalT1 - policy.clean.finalT1, 2);
+  byId("t1Delta").title = loss(policy.poisoned.finalT1) + " poisoned minus " + loss(policy.clean.finalT1) + " clean";
+  byId("batch-title").textContent = policy.label + " • batch " + (index + 1);
+  const pair = conditions.map(c => policy[c].batches[index]);
+  byId("currentClean").textContent = "Clean T1 " + loss(pair[0].t1);
+  byId("currentPoisoned").textContent = "Poisoned T1 " + loss(pair[1].t1);
+  renderTable("batchDetails", [
+    ["T1", ...pair.map(b => loss(b.t1))],
+    ["Low-loss cutoff", ...pair.map(b => loss(b.cutoff))],
+    ["Poison pseudo-normal", "—", count(pair[1].poisonAccepted)],
+    ["Genuine Tor pseudo-normal", ...pair.map(b => count(b.torNormal))],
+    ["Genuine normal rejected by filter", ...pair.map(b => count(b.normalRejected))]
+  ]);
+  renderTable("outcomes", [
+    ["Final T1", ...conditions.map(c => loss(policy[c].finalT1))],
+    ["Genuine Tor pseudo-normal", ...conditions.map(c => count(policy[c].torNormal))],
+    ["FAR", ...conditions.map(c => pct(policy[c].far))],
+    ["MDR", ...conditions.map(c => pct(policy[c].mdr))],
+    ["Accuracy", ...conditions.map(c => pct(policy[c].accuracy))]
+  ]);
+  buttons.forEach((button, i) => {
+    button.setAttribute("aria-pressed", String(i === selected));
+    charts[i].forEach(group => group.classList.toggle("is-selected", i === selected));
+  });
+  updatePlayer();
+  draw(policy, index);
+}
+const buttons = data.map((policy, i) => {
+  const button = document.createElement("button");
+  button.type = "button"; button.textContent = policy.label;
+  button.addEventListener("click", () => { selected = i; render(); });
+  byId("policies").appendChild(button);
+  return button;
+});
+byId("play").addEventListener("click", play);
+byId("pause").addEventListener("click", pause);
+byId("restart").addEventListener("click", () => { pause(); slider.value = 1; render(); play(); });
+byId("speed").addEventListener("change", () => { if (timer !== null) { pause(); play(); } });
+slider.addEventListener("input", () => { pause(); render(); });
+byId("presentation").addEventListener("click", event => {
+  const active = document.body.classList.toggle("presenting");
+  event.currentTarget.setAttribute("aria-pressed", String(active));
+  render();
+});
+window.addEventListener("resize", render);
+render();
+</script>
+</body>
+</html>
