@@ -383,3 +383,27 @@ No paper we found tests whether its self-labeling can be poisoned, which is the 
  
 All papers were checked to exist (arXiv / Crossref), and each citation link was checked in the actual paper text or reference list.
 AI was used to find and summarize them; the checks and the two AI errors we caught are logged in [AI_AUDIT.md](AI_AUDIT.md).
+
+## Additional Research: Dynamic Low-Loss Filtering
+
+**Contributor:** Jalen Stewart (Student Researcher)
+
+This research investigates whether dynamically adjusting
+low-loss filtering strength can improve the trade-off between
+poisoning resistance and legitimate traffic retention.
+
+The proposed method selects between q = 5, q = 10, and q = 20
+based on the concentration of unusually low losses within
+incoming adaptation batches.
+
+Initial seed-0 experiments reduced poison acceptance from
+87.36% without filtering to 59.33% with dynamic filtering.
+Dynamic filtering also rejected less legitimate traffic than
+static q = 20, although it accepted more poison.
+
+These findings are preliminary and require additional validation
+across random seeds and pretraining configurations.
+
+For implementation details, methodology, baseline measurements,
+experimental results, and limitations, see the
+[Dynamic Filtering Research Documentation](research/README.md).

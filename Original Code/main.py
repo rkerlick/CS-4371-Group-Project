@@ -38,6 +38,19 @@ import shutil
 from sklearn.metrics import confusion_matrix
 from poison import PoisonedStream
 from filter import FILTER_MODES, LowLossFilter
+from dynamic_filter import DynamicLowLossFilter
+from pathlib import Path
+
+# Import research diagnostics
+research_path = (
+    Path(__file__).resolve().parent.parent
+    / "research"
+    / "dynamic_filtering"
+)
+
+sys.path.insert(0, str(research_path))
+
+from baseline_diagnostics import BaselineDiagnostics
 
 parser = argparse.ArgumentParser(description="Adaptive NAD with optional poisoning of the online-training stream")
 parser.add_argument("--poison-rate", type=float, default=0.0,
@@ -66,7 +79,12 @@ torch.manual_seed(args.seed)
 # 初始化LossDatabase
 # Step 3: robust -> median/MAD thresholds; lowloss -> filter samples before learning.
 loss_db = LossDatabase(robust=args.filter in ("robust", "both"))
-low_filter = LowLossFilter(args.filter_q) if args.filter in ("lowloss", "both") else None
+if args.filter == "dynamic":
+    low_filter = DynamicLowLossFilter()
+elif args.filter in ("lowloss", "both"):
+    low_filter = LowLossFilter(args.filter_q)
+else:
+    low_filter = None
 
 # 初始化有监督模型
 rf = RandomForestClassifier(n_estimators=100, random_state=42)
@@ -186,6 +204,11 @@ def train_model_with_supervised_labels(model, train_loader, val_loader, rf, loss
                 else:
                     plot_abnormal_loss.append(sample_loss.item())
 
+            # Record baseline research measurements
+            baseline_diagnostics.record_batch(
+                batch_idx, batch_losses
+            )
+
             # 使用loss_db.find_intersections() 方法获取T1, T2
             print("Len of loss_db:")
             print(f"Normal Loss : {len(loss_db.normal_losses)}")
@@ -193,6 +216,19 @@ def train_model_with_supervised_labels(model, train_loader, val_loader, rf, loss
 
             # 如果abnormal loss数量过少，则使用单个阈值
             T2_used = None  #for the per-batch log
+
+            # Adjust filtering strength for the current batch
+            if args.filter == "dynamic":
+                low_percentage, selected_q = low_filter.select_q(
+                    batch_losses
+                )
+
+                print(
+                    f"[dynamic] Batch {batch_idx}: "
+                    f"P5 concentration={low_percentage:.4f}%, "
+                    f"q={selected_q}"
+                )
+
             # Step 3: filter cutoff for this batch (None = filter off).
             low_cut = low_filter.cutoff() if low_filter else None
             if len(loss_db.abnormal_losses) <= 500:
@@ -280,6 +316,8 @@ def train_model_with_supervised_labels(model, train_loader, val_loader, rf, loss
                 "real_normal_total": int(real_norm.sum()),
                 "real_normal_labeled_normal": int(((lab == 0) & real_norm).sum()),
                 "filter_cutoff": low_cut,
+                "dynamic_q": selected_q if args.filter == "dynamic" else None,
+                "dynamic_p5_percentage": low_percentage if args.filter == "dynamic" else None,
                 "filter_rejected_poison": int((filtered & pm).sum()),
                 "filter_rejected_real_normal": int((filtered & real_norm).sum()),
                 "filter_rejected_real_attack": int((filtered & real_atk).sum()),
@@ -349,7 +387,17 @@ else:
     model.load_state_dict(torch.load('best_model.pth'))
     shutil.copyfile('best_model.pth', 'pretrained.pth')
 
-compute_losses(model, loss_db, pretrain_loader)
+# Establish baseline research diagnostics
+pretrain_losses = compute_losses(model, loss_db, pretrain_loader)
+
+baseline_diagnostics = BaselineDiagnostics(pretrain_losses)
+baseline_diagnostics.print_baseline()
+
+# Calibrate dynamic filtering using pretraining losses
+if args.filter == "dynamic":
+    low_filter.calibrate(pretrain_losses)
+    print(f"Dynamic P5 cutoff: {low_filter.baseline_cutoff:.4f}")
+
 # Step 3: start the filter's reference from the clean pretraining losses.
 if low_filter:
     low_filter.seed(loss_db.normal_losses)
@@ -357,6 +405,15 @@ if low_filter:
 # 继续训练并使用打标签后的样本进行训练
 #  train on the (possibly poisoned) adaptation stream; validate on the clean loader.
 train_model_with_supervised_labels(model, adapt_stream, train_loader, rf, loss_db, epochs=1, lr=0.001, patience=10)
+
+## Export baseline measurements only during baseline experiments
+if args.filter == "none" and args.run_name in (
+    "dynamic_percentile_clean",
+    "dynamic_percentile_poisoned"
+):
+    baseline_diagnostics.export_csv(
+        poisoned=args.poison_rate > 0
+    )
 
 def compute_losses_and_last_data(model, data_loader):
     model.eval()

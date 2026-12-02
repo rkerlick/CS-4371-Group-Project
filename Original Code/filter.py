@@ -13,7 +13,7 @@ from collections import deque
 import numpy as np
 
 # Allowed values for main.py's --filter option.
-FILTER_MODES = ("none", "lowloss", "robust", "both")
+FILTER_MODES = ("none", "lowloss", "robust", "both", "dynamic")
 
 
 class LowLossFilter:
